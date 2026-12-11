@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - "ios-vr-host/**"
+      - "windows-vr-tools/*ios*"
       - ".github/workflows/ios-host-package.yml"
   push:
     branches: ["ios-ar-vr-host"]
@@ -16,6 +17,13 @@ jobs:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+      - name: Validate iOS build scripts and project spec
+        run: |
+          python3 -m py_compile windows-vr-tools/prepare_ios_runtime.py
+          bash -n windows-vr-tools/prepare_llvm_ios.sh
+          bash -n windows-vr-tools/build_runtime_ios.sh
+          bash -n windows-vr-tools/build_ios_app.sh
+          ruby -e 'require "yaml"; YAML.load_file("ios-vr-host/project.yml")'
       - name: Build ARKit and Vision tracking package for iOS Simulator
         run: |
           SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
