@@ -14,6 +14,7 @@ public final class IOSVRHostController: ObservableObject {
     private var device: MTLDevice?
     private var pumpTask: Task<Void, Never>?
     private var lastTrackingError: String?
+    private var smoothedGestures: [UInt32: (trigger: Float, grip: Float)] = [:]
 
     public init() {
         tracker.onPose = { [weak self] pose, timestamp in
@@ -91,25 +92,47 @@ public final class IOSVRHostController: ObservableObject {
     }
 
     private func publishHandGestures(_ hands: [TrackedHand]) {
-        guard !hands.isEmpty else { handStatus = "No hands visible to camera"; return }
+        guard !hands.isEmpty else {
+            handStatus = "No hands visible to camera"
+            publishGestureUnavailable(role: 0)
+            publishGestureUnavailable(role: 1)
+            smoothedGestures.removeAll()
+            return
+        }
         handStatus = "2D hand landmarks: \(hands.count) hand(s)"
         for hand in hands {
             let points = Dictionary(uniqueKeysWithValues: hand.joints.map { ($0.name, $0.position) })
             guard let thumb = points["thumbTip"], let index = points["indexTip"],
                   let middle = points["middleTip"] else { continue }
-            let trigger = clamp((0.12 - simd_distance(thumb, index)) / 0.075)
-            let grip = clamp((0.14 - simd_distance(thumb, middle)) / 0.09)
+            let rawTrigger = clamp((0.12 - simd_distance(thumb, index)) / 0.075)
+            let rawGrip = clamp((0.14 - simd_distance(thumb, middle)) / 0.09)
+            let role: UInt32 = hand.chirality == .left ? 0 : 1
+            let previous = smoothedGestures[role] ?? (trigger: 0, grip: 0)
+            let trigger = previous.trigger * 0.55 + rawTrigger * 0.45
+            let grip = previous.grip * 0.55 + rawGrip * 0.45
+            smoothedGestures[role] = (trigger, grip)
             let buttons: UInt64 = (trigger > 0.8 ? 1 : 0) | (grip > 0.8 ? 2 : 0)
             var identity = matrix_identity_float4x4
             withUnsafeBytes(of: &identity) { bytes in
                 let floats = bytes.bindMemory(to: Float.self)
                 guard let base = floats.baseAddress else { return }
-                let role: UInt32 = hand.chirality == .left ? 0 : 1
                 // Connected but not PoseTracked: gesture values are exposed without fabricating a 3D hand pose.
                 _ = wvr_compositor_publish_controller_state_v1(
                     role, 4, hand.timestampNanoseconds, base, buttons, trigger, grip, 0, 0
                 )
             }
+        }
+    }
+
+    private func publishGestureUnavailable(role: UInt32) {
+        var identity = matrix_identity_float4x4
+        withUnsafeBytes(of: &identity) { bytes in
+            let floats = bytes.bindMemory(to: Float.self)
+            guard let base = floats.baseAddress else { return }
+            _ = wvr_compositor_publish_controller_state_v1(
+                role, 0, UInt64(max(0, ProcessInfo.processInfo.systemUptime * 1_000_000_000)),
+                base, 0, 0, 0, 0, 0
+            )
         }
     }
 
