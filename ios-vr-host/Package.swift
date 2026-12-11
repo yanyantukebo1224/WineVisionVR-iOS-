@@ -9,6 +9,11 @@ let package = Package(
         .target(
             name: "WindowsVRIOSHost",
             path: "Sources/WindowsVRIOSHost",
+            exclude: [
+                "IOSVRHostController.swift",
+                "Rendering/IOSCompositorBridge.swift",
+                "Rendering/StereoMetalView.swift"
+            ],
             sources: ["Tracking/ARKitHeadTracker.swift", "Tracking/VisionHandTracker.swift"]
         )
     ]
