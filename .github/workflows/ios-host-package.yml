@@ -38,11 +38,12 @@ jobs:
       - name: Generate iOS project with placeholder Madeira source paths
         run: |
           runtime_source="$RUNNER_TEMP/madeira"
-          mkdir -p "$runtime_source/app/Madeira/Winios"
-          for file in WineProcessBridge.m WineServerBridge.m FEXBridge.mm JITAllocator.c PrefixExtractor.c AVPPlayWineBuild.c IOSDisplayShim.m; do
+          mkdir -p "$runtime_source/app/Madeira/Winios" "$runtime_source/wine/fonts"
+          for file in WineProcessBridge.m WineServerBridge.m FEXBridge.mm JITAllocator.c PrefixExtractor.c AVPPlayWineBuild.c IOSDisplayShim.m madeira-jit.js; do
             touch "$runtime_source/app/Madeira/$file"
           done
-          AVPPLAY_RUNTIME_SOURCE="$runtime_source" xcodegen generate --spec ios-vr-host/project.yml --project ios-vr-host/WineVisionVRiOS.xcodeproj
+          cd ios-vr-host
+          AVPPLAY_RUNTIME_SOURCE="$runtime_source" xcodegen generate
       - name: Compile native Metal compositor bridge for iOS Simulator
         run: |
           xcodebuild -project ios-vr-host/WineVisionVRiOS.xcodeproj \
