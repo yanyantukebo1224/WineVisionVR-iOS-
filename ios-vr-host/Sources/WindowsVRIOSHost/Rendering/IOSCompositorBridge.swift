@@ -81,15 +81,16 @@ public enum IOSCompositorBridge {
         guard wvr_compositor_acquire_latest_stereo_frame_v2(&acquired) == 0,
               let opaqueLease = acquired.lease,
               let leftPointer = acquired.leftTexture,
-              let rightPointer = acquired.rightTexture,
-              let eventPointer = acquired.producerReadyEvent else { return nil }
+              let rightPointer = acquired.rightTexture else { return nil }
 
         let lease = StereoMetalView.FrameLease(opaqueLease) { pointer in
             wvr_compositor_release_acquired_frame_v1(pointer)
         }
         let rawLeft = Unmanaged<MTLTexture>.fromOpaque(leftPointer).takeUnretainedValue()
         let rawRight = Unmanaged<MTLTexture>.fromOpaque(rightPointer).takeUnretainedValue()
-        let readyEvent = Unmanaged<MTLSharedEvent>.fromOpaque(eventPointer).takeUnretainedValue()
+        let readyEvent = acquired.producerReadyEvent.map {
+            Unmanaged<MTLSharedEvent>.fromOpaque($0).takeUnretainedValue()
+        }
         guard ObjectIdentifier(rawLeft.device as AnyObject) == ObjectIdentifier(device as AnyObject),
               ObjectIdentifier(rawRight.device as AnyObject) == ObjectIdentifier(device as AnyObject) else {
             lease.release()
