@@ -25,9 +25,18 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         deinit { release() }
     }
     public struct StereoFrame: @unchecked Sendable {
-        public let left: EyeImage; public let right: EyeImage; public let lease: FrameLease
-        public init(left: EyeImage, right: EyeImage, lease: FrameLease) {
-            self.left = left; self.right = right; self.lease = lease
+        public let left: EyeImage
+        public let right: EyeImage
+        public let lease: FrameLease
+        public let producerReadyEvent: MTLSharedEvent
+        public let producerReadyValue: UInt64
+        public init(left: EyeImage, right: EyeImage, lease: FrameLease,
+                    producerReadyEvent: MTLSharedEvent, producerReadyValue: UInt64) {
+            self.left = left
+            self.right = right
+            self.lease = lease
+            self.producerReadyEvent = producerReadyEvent
+            self.producerReadyValue = producerReadyValue
         }
     }
     private struct UVTransform { var scale: SIMD2<Float>; var offset: SIMD2<Float> }
