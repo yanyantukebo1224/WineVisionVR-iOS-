@@ -7,27 +7,12 @@ if [[ "${AVPPLAY_ALLOW_RUNTIME_BUILD:-0}" != "1" ]]; then
     exit 1
 fi
 task_root="$(cd "$(dirname "$0")/.." && pwd)"
-runtime_root="${AVPPLAY_RUNTIME_SOURCE:-$task_root/runtime-source}"
-d3d12_profile="${AVPPLAY_D3D12_PROFILE_SOURCE:-$task_root/runtime-source-d3d12-experimental}"
+runtime_root="${AVPPLAY_RUNTIME_SOURCE:-$task_root/runtime-source-ios}"
 if [[ "${AVPPLAY_ENABLE_D3D12:-0}" == "1" ]]; then
     echo "The current iOS host profile is D3D11-only; the experimental D3D12 profile is not enabled for iOS." >&2
     exit 1
 fi
-if [[ "${AVPPLAY_ENABLE_D3D12:-0}" == "1" ]]; then
-    [[ -f "$d3d12_profile/AVPPLAY_D3D12_SOURCE_PROVENANCE.json" ]] || {
-        echo "Prepare the isolated D3D12 profile before the native runtime build." >&2; exit 1;
-    }
-    runtime_root="$d3d12_profile"
-    export AVPPLAY_RUNTIME_SOURCE="$runtime_root"
-    python3 - "$task_root/windows-vr-tools/sources.lock.json" "$d3d12_profile/AVPPLAY_D3D12_SOURCE_PROVENANCE.json" <<'PY'
-import json, pathlib, sys
-lock=json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
-receipt=json.loads(pathlib.Path(sys.argv[2]).read_text(encoding="utf-8"))
-pin=next(item for item in lock["sources"] if item["name"] == "dxmt-d3d12-experimental")
-if receipt.get("sourceRevision") != pin["revision"] or receipt.get("sourceUrl") != pin["url"]:
-    raise SystemExit("D3D12 source profile does not match its locked 3Shain DXMT pin.")
-PY
-fi
+export AVPPLAY_RUNTIME_SOURCE="$runtime_root"
 if [[ ! -d "$runtime_root" ]]; then
     echo "Prepare the pinned runtime source overlay first." >&2
     exit 1
@@ -37,20 +22,20 @@ if ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
     exit 1
 fi
 if [[ ! -d "$runtime_root/toolchains/llvm-project/llvm" ]]; then
-    echo "Missing LLVM source at runtime-source/toolchains/llvm-project/llvm; fetch/build the external LLVM dependency first." >&2
+    echo "Missing LLVM source at runtime-source-ios/toolchains/llvm-project/llvm; fetch/build the external LLVM dependency first." >&2
     exit 1
 fi
 if [[ ! -d "$runtime_root/toolchains/llvm-ios-build/include" || ! -d "$runtime_root/toolchains/llvm-ios-build/lib" ]]; then
-    echo "Missing LLVM headers/libraries at runtime-source/toolchains/llvm-ios-build; provide a iOS device-targeted LLVM build before compiling FEX or DXMT." >&2
+    echo "Missing LLVM headers/libraries at runtime-source-ios/toolchains/llvm-ios-build; provide a iOS device-targeted LLVM build before compiling FEX or DXMT." >&2
     exit 1
 fi
 shopt -s nullglob
 llvm_archives=("$runtime_root/toolchains/llvm-ios-build/lib/"*.a)
 if (( ${#llvm_archives[@]} == 0 )); then
-    echo "No LLVM static archives found under runtime-source/toolchains/llvm-ios-build/lib." >&2
+    echo "No LLVM static archives found under runtime-source-ios/toolchains/llvm-ios-build/lib." >&2
     exit 1
 fi
-# Each script is the generated iphoneos retarget, not the original iOS script.
+# Use the original pinned iOS device build scripts; no xros artifacts are reused.
 bash "$runtime_root/build/gnutls-ios/build.sh"
 bash "$runtime_root/build/ffmpeg/build.sh"
 bash "$runtime_root/build/fex-ios/build.sh"
