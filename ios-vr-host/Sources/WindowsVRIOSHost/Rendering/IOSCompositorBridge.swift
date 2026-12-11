@@ -88,6 +88,11 @@ public enum IOSCompositorBridge {
         }
         let rawLeft = Unmanaged<MTLTexture>.fromOpaque(leftPointer).takeUnretainedValue()
         let rawRight = Unmanaged<MTLTexture>.fromOpaque(rightPointer).takeUnretainedValue()
+        guard ObjectIdentifier(rawLeft.device as AnyObject) == ObjectIdentifier(device as AnyObject),
+              ObjectIdentifier(rawRight.device as AnyObject) == ObjectIdentifier(device as AnyObject) else {
+            lease.release()
+            return nil
+        }
         guard let left = makeEyeImage(texture: rawLeft, slice: acquired.leftSlice,
                                       x: acquired.leftX, y: acquired.leftY,
                                       width: acquired.leftWidth, height: acquired.leftHeight),
