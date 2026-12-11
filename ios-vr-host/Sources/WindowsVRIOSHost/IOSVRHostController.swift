@@ -100,13 +100,15 @@ public final class IOSVRHostController: ObservableObject {
             return
         }
         handStatus = "2D hand landmarks: \(hands.count) hand(s)"
+        var seenRoles = Set<UInt32>()
         for hand in hands {
+            let role: UInt32 = hand.chirality == .left ? 0 : 1
             let points = Dictionary(uniqueKeysWithValues: hand.joints.map { ($0.name, $0.position) })
             guard let thumb = points["thumbTip"], let index = points["indexTip"],
                   let middle = points["middleTip"] else { continue }
+            seenRoles.insert(role)
             let rawTrigger = clamp((0.12 - simd_distance(thumb, index)) / 0.075)
             let rawGrip = clamp((0.14 - simd_distance(thumb, middle)) / 0.09)
-            let role: UInt32 = hand.chirality == .left ? 0 : 1
             let previous = smoothedGestures[role] ?? (trigger: 0, grip: 0)
             let trigger = previous.trigger * 0.55 + rawTrigger * 0.45
             let grip = previous.grip * 0.55 + rawGrip * 0.45
@@ -121,6 +123,10 @@ public final class IOSVRHostController: ObservableObject {
                     role, 4, hand.timestampNanoseconds, base, buttons, trigger, grip, 0, 0
                 )
             }
+        }
+        for role in [UInt32(0), UInt32(1)] where !seenRoles.contains(role) {
+            publishGestureUnavailable(role: role)
+            smoothedGestures.removeValue(forKey: role)
         }
     }
 
