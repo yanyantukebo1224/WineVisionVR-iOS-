@@ -81,7 +81,7 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library?.makeFunction(name: "stereo_vertex")
         descriptor.fragmentFunction = library?.makeFunction(name: "stereo_fragment")
-        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm
+        descriptor.colorAttachments[0].pixelFormat = .bgra8Unorm_srgb
         pipeline = try? metalDevice.makeRenderPipelineState(descriptor: descriptor)
         let samplerDescriptor = MTLSamplerDescriptor()
         samplerDescriptor.minFilter = .linear; samplerDescriptor.magFilter = .linear
@@ -89,7 +89,7 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         sampler = metalDevice.makeSamplerState(descriptor: samplerDescriptor)
         commandQueue = metalDevice.makeCommandQueue()
         super.init(frame: frame, device: metalDevice)
-        colorPixelFormat = .bgra8Unorm
+        colorPixelFormat = .bgra8Unorm_srgb
         framebufferOnly = true
         preferredFramesPerSecond = 60
         isPaused = false
@@ -104,8 +104,14 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         replaced?.lease.release()
     }
     public func clearFrames() {
-        frameLock.lock(); let pending = pendingFrame; pendingFrame = nil; displayedFrame = nil; frameLock.unlock()
+        frameLock.lock()
+        let pending = pendingFrame
+        let displayed = displayedFrame
+        pendingFrame = nil
+        displayedFrame = nil
+        frameLock.unlock()
         pending?.lease.release()
+        displayed?.retire()
     }
     public override func layoutSubviews() { super.layoutSubviews(); onDrawableSizeChange?(drawableSize) }
 
