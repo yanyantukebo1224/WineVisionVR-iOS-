@@ -135,6 +135,8 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         let half = Double(drawable.texture.width) * 0.5
         let height = Double(drawable.texture.height)
         if let frame {
+            // The producer's shared event is the GPU ownership hand-off.
+            commandBuffer.encodeWaitForEvent(frame.producerReadyEvent, value: frame.producerReadyValue)
             encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: half, height: height, znear: 0, zfar: 1))
             var uv = UVTransform(scale: frame.left.size, offset: frame.left.origin)
             encoder.setFragmentBytes(&uv, length: MemoryLayout<UVTransform>.stride, index: 0)
