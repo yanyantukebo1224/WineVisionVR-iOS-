@@ -236,9 +236,11 @@ jobs:
             --output "$AVPPLAY_RUNTIME_SOURCE"
 
       - name: Restore iOS native and guest build outputs
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           key: winevision-ios-runtime-xcode27-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/llvm.lock.json', 'windows-vr-tools/prepare_ios_runtime.py', 'windows-vr-tools/prepare_llvm_ios.sh', 'windows-vr-tools/build_runtime_ios.sh', 'windows-vr-tools/build_wine_guest_resources.sh', 'windows-runtime-plugin/patches/**', 'windows-vr-ngx/patches/**', 'windows-vr-openxr/**', 'windows-vr-openvr/**', 'windows-vr-native/include/**', 'windows-vr-metal/Sources/**') }}
+          restore-keys: |
+            winevision-ios-runtime-xcode27-${{ runner.os }}-${{ runner.arch }}-
           path: |
             runtime-source-ios/FEX/build-ios
             runtime-source-ios/FEX/build-arm64ec-avp
@@ -263,6 +265,31 @@ jobs:
         run: |
           bash windows-vr-tools/prepare_llvm_ios.sh build
           bash windows-vr-tools/build_runtime_ios.sh
+
+      # Persist partial compiler output even if a later native target fails.
+      # This prevents a retry from rebuilding the full 1,600+ target LLVM graph.
+      - name: Save iOS native build cache (including partial progress)
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          key: winevision-ios-runtime-xcode27-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/llvm.lock.json', 'windows-vr-tools/prepare_ios_runtime.py', 'windows-vr-tools/prepare_llvm_ios.sh', 'windows-vr-tools/build_runtime_ios.sh', 'windows-vr-tools/build_wine_guest_resources.sh', 'windows-runtime-plugin/patches/**', 'windows-vr-ngx/patches/**', 'windows-vr-openxr/**', 'windows-vr-openvr/**', 'windows-vr-native/include/**', 'windows-vr-metal/Sources/**') }}
+          path: |
+            runtime-source-ios/FEX/build-ios
+            runtime-source-ios/FEX/build-arm64ec-avp
+            runtime-source-ios/toolchains/llvm-host-build
+            runtime-source-ios/toolchains/llvm-ios-build
+            runtime-source-ios/toolchains/gnutls-ios
+            runtime-source-ios/toolchains/ffmpeg-ios
+            runtime-source-ios/build/freetype-ios
+            runtime-source-ios/build/ntdll-unix/obj
+            runtime-source-ios/build/wineserver/obj
+            runtime-source-ios/build/win32u-unix/obj
+            runtime-source-ios/build/dxmt-ios
+            runtime-source-ios/wine/build-arm64ec
+            runtime-source-ios/wine/build-avp-aarch64
+            runtime-source-ios/dxmt/build-arm64ec
+            runtime-source-ios/app/Madeira/*.a
+            .build-guest-resources
 
       - name: Build the Windows Wine and DXMT guest runtime
         env:
