@@ -17,4 +17,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build ARKit and Vision tracking package for iOS Simulator
-        run: swift build --package-path ios-vr-host --triple arm64-apple-ios17.0-simulator
+        run: |
+          SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
+          swift build --package-path ios-vr-host --sdk "$SDK" --triple arm64-apple-ios17.0-simulator
