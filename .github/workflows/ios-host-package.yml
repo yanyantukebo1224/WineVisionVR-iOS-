@@ -28,3 +28,25 @@ jobs:
         run: |
           SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
           swift build --package-path ios-vr-host --sdk "$SDK" --triple arm64-apple-ios17.0-simulator
+
+  build-ios-native-bridge:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate iOS project with placeholder Madeira source paths
+        run: |
+          runtime_source="$RUNNER_TEMP/madeira"
+          mkdir -p "$runtime_source/app/Madeira/Winios"
+          for file in WineProcessBridge.m WineServerBridge.m FEXBridge.mm JITAllocator.c PrefixExtractor.c AVPPlayWineBuild.c IOSDisplayShim.m; do
+            touch "$runtime_source/app/Madeira/$file"
+          done
+          AVPPLAY_RUNTIME_SOURCE="$runtime_source" xcodegen generate --spec ios-vr-host/project.yml --project ios-vr-host/WineVisionVRiOS.xcodeproj
+      - name: Compile native Metal compositor bridge for iOS Simulator
+        run: |
+          xcodebuild -project ios-vr-host/WineVisionVRiOS.xcodeproj \
+            -target WindowsVRNativeBridge \
+            -sdk iphonesimulator \
+            -configuration Debug \
+            CODE_SIGNING_ALLOWED=NO build
