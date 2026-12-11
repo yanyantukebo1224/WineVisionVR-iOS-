@@ -1,20 +1,33 @@
 name: iOS Host Package
 
 on:
+  workflow_dispatch:
   pull_request:
     paths:
       - "ios-vr-host/**"
       - "visionos-windows-vr/Sources/**"
+      - "visionos-windows-vr/Resources/**"
+      - "windows-vr/**"
+      - "windows-vr-metal/**"
       - "windows-vr-native/**"
-      - "windows-vr-tools/*ios*"
+      - "windows-runtime-plugin/**"
+      - "windows-vr-tools/**"
       - ".github/workflows/ios-host-package.yml"
   push:
     branches: ["ios-ar-vr-host"]
     paths:
       - "ios-vr-host/**"
       - "visionos-windows-vr/Sources/**"
+      - "visionos-windows-vr/Resources/**"
+      - "windows-vr/**"
+      - "windows-vr-metal/**"
       - "windows-vr-native/**"
+      - "windows-runtime-plugin/**"
+      - "windows-vr-tools/**"
       - ".github/workflows/ios-host-package.yml"
+
+permissions:
+  contents: read
 
 jobs:
   build-tracking-package:
@@ -23,52 +36,93 @@ jobs:
       - uses: actions/checkout@v4
       - name: Validate iOS build scripts and project spec
         run: |
-          python3 -m py_compile windows-vr-tools/prepare_ios_runtime.py
+          python3 -m py_compile windows-vr-tools/prepare_ios_runtime.py windows-vr-tools/verify_source_checkout.py
           bash -n windows-vr-tools/prepare_llvm_ios.sh
           bash -n windows-vr-tools/build_runtime_ios.sh
           bash -n windows-vr-tools/build_ios_app.sh
+          bash -n windows-vr-tools/package_ios_ipa.sh
           ruby -e 'require "yaml"; YAML.load_file("ios-vr-host/project.yml")'
       - name: Build ARKit and Vision tracking package for iOS Simulator
         run: |
           SDK="$(xcrun --sdk iphonesimulator --show-sdk-path)"
           swift build --package-path ios-vr-host --sdk "$SDK" --triple arm64-apple-ios17.0-simulator
 
-  build-ios-native-bridge:
+  build-ios-ipa:
+    needs: build-tracking-package
     runs-on: macos-15
+    timeout-minutes: 360
+    env:
+      AVPPLAY_BUILD_JOBS: "4"
+      AVPPLAY_IOS_CONFIGURATION: Debug
+      AVPPLAY_IOS_DERIVED_DATA: ${{ github.workspace }}/.build-ios-vr
+      AVPPLAY_RUNTIME_SOURCE: ${{ github.workspace }}/runtime-source-ios
+      AVPPLAY_FREETYPE_SOURCE: ${{ github.workspace }}/third-party/freetype
     steps:
       - uses: actions/checkout@v4
-      - name: Install XcodeGen
-        run: brew install xcodegen
-      - name: Generate iOS project with placeholder Madeira source paths
+
+      - name: Install iOS runtime build dependencies
         run: |
-          runtime_source="$RUNNER_TEMP/madeira"
-          mkdir -p "$runtime_source/app/Madeira/Winios" "$runtime_source/wine/fonts"
-          for file in WineProcessBridge.m WineServerBridge.m FEXBridge.mm JITAllocator.c PrefixExtractor.c AVPPlayWineBuild.c IOSDisplayShim.m madeira-jit.js; do
-            touch "$runtime_source/app/Madeira/$file"
-          done
-          resources="visionos-windows-vr/Resources"
-          mkdir -p "$resources/Runtime/nls" "$resources/Runtime/aarch64-windows" "$resources/Runtime/arm64ec-windows" "$resources/WindowsVR" "$resources/VRSmoke" "$resources/DesktopDemo" "$resources/arm64ec-windows"
-          for file in "$resources/Runtime/aarch64-windows/ntdll.dll" "$resources/Runtime/aarch64-windows/apisetschema.dll" "$resources/Runtime/arm64ec-windows/ntdll.dll" "$resources/Runtime/arm64ec-windows/apisetschema.dll" "$resources/vr_foveal_student_fp16.wvnw" "$resources/arm64ec-windows/dockhost.exe" "$resources/arm64ec-windows/dock-notices.txt" "$resources/arm64ec-windows/dock-build.json"; do
-            touch "$file"
-          done
-          cd ios-vr-host
-          AVPPLAY_RUNTIME_SOURCE="$runtime_source" xcodegen generate
-      - name: Compile native Metal compositor bridge for iOS device arm64
+          brew install cmake ninja meson pkg-config autoconf automake libtool bison flex llvm sevenzip xcodegen
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+          echo "$(brew --prefix llvm)/bin" >> "$GITHUB_PATH"
+
+      - name: Checkout the exact Madeira and FreeType revisions
         run: |
-          xcodebuild -project ios-vr-host/WineVisionVRiOS.xcodeproj \
-            -target WindowsVRNativeBridge \
-            -sdk iphoneos \
-            -configuration Debug \
-            ARCHS=arm64 \
-            CODE_SIGNING_ALLOWED=NO build
-      - name: Resolve local Swift packages
+          mkdir -p third-party
+          MADEIRA_REV="$(python3 -c 'import json; print(next(x["revision"] for x in json.load(open("windows-vr-tools/sources.lock.json"))["sources"] if x["name"] == "madeira"))')"
+          FREETYPE_REV="$(python3 -c 'import json; print(next(x["revision"] for x in json.load(open("windows-vr-tools/sources.lock.json"))["sources"] if x["name"] == "freetype"))')"
+          git clone --filter=blob:none https://github.com/willfaust/Madeira.git third-party/madeira
+          git -C third-party/madeira checkout --detach "$MADEIRA_REV"
+          git -C third-party/madeira submodule update --init --recursive --depth 1
+          git clone --filter=blob:none https://github.com/freetype/freetype.git third-party/freetype
+          git -C third-party/freetype checkout --detach "$FREETYPE_REV"
+          git -C third-party/freetype submodule update --init --recursive --depth 1
+
+      - name: Prepare the pinned iOS source overlay
         run: |
-          xcodebuild -resolvePackageDependencies -project ios-vr-host/WineVisionVRiOS.xcodeproj
-      - name: Compile iOS Swift host and launcher sources
+          python3 windows-vr-tools/prepare_ios_runtime.py \
+            --source "$GITHUB_WORKSPACE/third-party/madeira" \
+            --output "$GITHUB_WORKSPACE/runtime-source-ios"
+          mkdir -p runtime-source-ios/toolchains
+
+      # Cache only native outputs, never relabel a macOS or visionOS archive as
+      # an iOS device archive. Exact source/recipe keys keep ABI-compatible data.
+      - name: Restore iOS native build outputs
+        id: native-cache
+        uses: actions/cache@v4
+        with:
+          key: winevision-ios-native-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/llvm.lock.json', 'windows-vr-tools/prepare_ios_runtime.py', 'windows-vr-tools/prepare_llvm_ios.sh', 'windows-vr-tools/build_runtime_ios.sh') }}
+          path: |
+            runtime-source-ios/FEX/build-ios
+            runtime-source-ios/toolchains/llvm-host-build
+            runtime-source-ios/toolchains/llvm-ios-build
+            runtime-source-ios/toolchains/gnutls-ios
+            runtime-source-ios/toolchains/ffmpeg-ios
+            runtime-source-ios/build/freetype-ios/build
+            runtime-source-ios/build/ntdll-unix/obj
+            runtime-source-ios/build/wineserver/obj
+            runtime-source-ios/build/win32u-unix/obj
+            runtime-source-ios/build/dxmt-ios
+            runtime-source-ios/app/Madeira/*.a
+
+      - name: Configure and build the pinned iOS LLVM archives
         run: |
-          xcodebuild -project ios-vr-host/WineVisionVRiOS.xcodeproj \
-            -scheme WineVisionIOSHostSwift \
-            -sdk iphoneos \
-            -configuration Debug \
-            ARCHS=arm64 \
-            CODE_SIGNING_ALLOWED=NO build
+          bash windows-vr-tools/prepare_llvm_ios.sh build
+
+      - name: Build the Madeira iOS Wine, FEX and DXMT runtime
+        env:
+          AVPPLAY_ALLOW_RUNTIME_BUILD: "1"
+        run: |
+          bash windows-vr-tools/build_runtime_ios.sh
+
+      - name: Build and package the WineVision VR IPA
+        run: |
+          bash windows-vr-tools/package_ios_ipa.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WineVisionVR-iOS-IPA
+          path: dist/WineVisionVR-iOS.ipa
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
