@@ -151,10 +151,22 @@ fi
     echo "Wine build did not produce the $HOST_ARCH host loader and $PE_TRIPLE wineboot.exe." >&2; exit 1;
 }
 
-# Apply and verify an ad-hoc signature on the locally built macOS Wine loader.
-# This avoids macOS terminating an unsigned host executable during wineboot.
-codesign --force --sign - --timestamp=none "$HOST_WINE"
+# macOS can SIGKILL Wine's helper processes if only the top-level loader
+# is signed. wineboot starts wineserver (and other native helpers) as separate
+# Mach-O executables, so sign every executable Mach-O in this private build.
+# This is an ad-hoc local CI signature; it is not an App Store distribution
+# signature and does not change the iOS app's signing requirements.
+signed_count=0
+while IFS= read -r -d '' candidate; do
+    if file -b "$candidate" | grep -q 'Mach-O'; then
+        codesign --force --sign - --timestamp=none "$candidate"
+        codesign --verify --strict "$candidate"
+        signed_count=$((signed_count + 1))
+    fi
+done < <(find "$BUILD" -type f -perm -111 -print0)
+[[ "$signed_count" -gt 0 ]] || { echo "No native Mach-O Wine executables were signed." >&2; exit 1; }
 codesign --verify --strict "$HOST_WINE"
+echo "Ad-hoc signed $signed_count native Wine executables for prefix bootstrap."
 
 if [[ -e "$BUILD/wineboot" || -L "$BUILD/wineboot" ]]; then
     actual_launcher="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$BUILD/wineboot")"
