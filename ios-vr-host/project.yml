@@ -9,6 +9,32 @@ packages:
   WindowsVRMetal:
     path: ../windows-vr-metal
 targets:
+  WineVisionIOSHostSwift:
+    type: framework
+    platform: iOS
+    dependencies:
+      - package: WindowsVRCore
+      - package: WindowsVRMetal
+      - target: WindowsVRNativeBridge
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.avpplay.winevision-ios.swift-host
+        PRODUCT_NAME: WineVisionIOSHostSwift
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        SWIFT_VERSION: "6.0"
+        GENERATE_INFOPLIST_FILE: YES
+        SWIFT_OBJC_BRIDGING_HEADER: $(SRCROOT)/../visionos-windows-vr/Sources/WindowsVR-Bridging-Header.h
+        CODE_SIGN_STYLE: Automatic
+    sources:
+      - path: ../visionos-windows-vr/Sources
+        excludes:
+          - ContentView.swift
+          - VisionOSWindowsVRApp.swift
+          - Rendering
+      - path: Sources/WindowsVRIOSHost
+      - path: Sources/IOSApp
+        excludes:
+          - WineVisionIOSApp.swift
   WineVisionVRiOS:
     type: application
     platform: iOS
