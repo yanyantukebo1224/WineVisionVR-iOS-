@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Generate a separate iOS device source overlay; do not build it.
 
-Upstream source caches remain unchanged. This mechanical SDK retargeting is
-unverified and cannot establish that upstream private API use works on visionOS.
+Upstream source caches remain unchanged. The generated overlay preserves the
+pinned iOS device build scripts and requires a fresh device build.
 """
 import argparse
 import atexit
