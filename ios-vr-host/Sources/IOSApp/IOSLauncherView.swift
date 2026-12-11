@@ -2,6 +2,7 @@ import SwiftUI
 import UniformTypeIdentifiers
 import WindowsVRCore
 
+@MainActor
 struct IOSLauncherView: View {
     @State private var model = LauncherModel()
     @StateObject private var host = IOSVRHostController()
