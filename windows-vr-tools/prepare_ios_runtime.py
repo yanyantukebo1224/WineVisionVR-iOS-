@@ -220,6 +220,16 @@ def main():
     for directory, patch_root in overlay_dirs:
         if directory.exists():
             for patch in sorted(directory.glob("*.patch")):
+                # These patches rewrite the wineserver archive builder or
+                # JIT pool for xros 27. This profile deliberately preserves
+                # Madeira's original iphoneos build scripts; applying an xros
+                # patch here either fails against the pinned iOS source or
+                # silently changes the target platform.
+                if (directory == ROOT / "windows-runtime-plugin/patches"
+                        and patch.name in {"0003-wineserver-source-archive.patch",
+                                           "0006-madeira-visionos-jit-pool.patch",
+                                           "0010-legacy-dxmt-xros-build.patch"}):
+                    continue
                 # The experimental queue, mobile/native port, modern D3D11
                 # bridge, and xros metallib overlays belong only to the pinned
                 # modern DXMT profile; never apply them to Madeira baseline.
