@@ -4,12 +4,16 @@ on:
   pull_request:
     paths:
       - "ios-vr-host/**"
+      - "visionos-windows-vr/Sources/**"
+      - "windows-vr-native/**"
       - "windows-vr-tools/*ios*"
       - ".github/workflows/ios-host-package.yml"
   push:
     branches: ["ios-ar-vr-host"]
     paths:
       - "ios-vr-host/**"
+      - "visionos-windows-vr/Sources/**"
+      - "windows-vr-native/**"
       - ".github/workflows/ios-host-package.yml"
 
 jobs:
