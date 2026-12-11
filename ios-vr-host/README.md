@@ -11,7 +11,7 @@ This is an iOS device host port, separate from the visionOS compositor app targe
 - IOSVRHostController.swift: host lifecycle, frame pump and pinch gesture mapping.
 - Sources/IOSApp: iOS launcher reusing the existing LauncherModel.
 
-The host publishes a simple 90-degree stereo projection with a 64 mm eye separation as an initial baseline. Calibrate these values against the physical headset before treating them as final.
+The host publishes a simple 90-degree stereo projection with a 64 mm eye separation as an initial baseline. Calibrate these values against the physical headset before treating them as final. The iOS native bridge intentionally builds only the direct compositor and basic validation path; visionOS-specific foveation, neural reconstruction, frame synthesis, FSR and MetalFX entrypoints fail closed as unsupported on this first slice.
 
 ## Hand tracking scope
 
@@ -52,7 +52,7 @@ For device installation, set AVPPLAY_SIGN_APP=1 and AVPPLAY_DEVELOPMENT_TEAM to 
 
 ## Validation status
 
-The iOS host sources, app target, and runtime build entrypoints are in the branch. The lightweight Swift package CI validates the ARKit/Vision tracking sources for the iOS Simulator; it does not compile the full app target or native runtime. No device installation, headset tracking test, or Windows game launch has been run from this environment. The first compile is expected to expose any remaining iOS SDK availability or platform-specific linker issues. In particular, verify the WindowsRuntimePlugin iOS target and its sys/proc.h use against the selected iOS SDK.
+The iOS host sources, app target, and runtime build entrypoints are in the branch. CI separately compiles the ARKit/Vision tracking package for iOS Simulator, and is being extended to compile the ARM64 native compositor and the complete Swift launcher/host target. These checks do not build the full Wine/FEX/DXMT runtime or sign an installable app. No device installation, headset tracking test, or Windows game launch has been run from this environment. The first compile is expected to expose any remaining iOS SDK availability or platform-specific linker issues. In particular, verify the WindowsRuntimePlugin iOS target and its sys/proc.h use against the selected iOS SDK.
 
 ## Important physical limitation
 
