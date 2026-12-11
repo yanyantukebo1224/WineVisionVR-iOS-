@@ -14,6 +14,7 @@ targets:
     platform: iOS
     dependencies:
       - package: WindowsVRCore
+        product: WindowsVRCore
       - target: WindowsVRNativeBridge
     settings:
       base:
@@ -39,7 +40,9 @@ targets:
     platform: iOS
     dependencies:
       - package: WindowsVRCore
+        product: WindowsVRCore
       - package: WindowsVRMetal
+        product: WindowsVRMetal
       - target: WindowsVRNativeBridge
       - target: WindowsRuntimePlugin
     settings:
@@ -174,6 +177,7 @@ targets:
     dependencies:
       - target: WindowsVRNativeBridge
       - package: WindowsVRMetal
+        product: WindowsVRMetal
     sources:
       - path: ../windows-runtime-plugin/WindowsVRRuntimePlugin.mm
       - path: ../windows-vr/include/WindowsVRRuntimePlugin.h
