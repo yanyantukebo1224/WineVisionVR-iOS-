@@ -31,12 +31,32 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         }
     }
     private struct UVTransform { var scale: SIMD2<Float>; var offset: SIMD2<Float> }
+    private final class DisplayedFrame {
+        let frame: StereoFrame
+        private let lock = NSLock()
+        private var inFlight = 0
+        private var retired = false
+        init(_ frame: StereoFrame) { self.frame = frame }
+        func beginUse() { lock.lock(); inFlight += 1; lock.unlock() }
+        func endUse() {
+            lock.lock(); inFlight -= 1
+            let shouldRelease = retired && inFlight == 0
+            lock.unlock()
+            if shouldRelease { frame.lease.release() }
+        }
+        func retire() {
+            lock.lock(); retired = true
+            let shouldRelease = inFlight == 0
+            lock.unlock()
+            if shouldRelease { frame.lease.release() }
+        }
+    }
     private let pipeline: MTLRenderPipelineState?
     private let sampler: MTLSamplerState?
     private let commandQueue: MTLCommandQueue?
     private let frameLock = NSLock()
     private var pendingFrame: StereoFrame?
-    private var displayedFrame: StereoFrame?
+    private var displayedFrame: DisplayedFrame?
     public var onDrawableSizeChange: ((CGSize) -> Void)?
 
     public override init(frame: CGRect, device: MTLDevice?) {
@@ -94,8 +114,15 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
               let commandBuffer = commandQueue?.makeCommandBuffer(), let pipeline, let sampler,
               let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
         frameLock.lock()
-        if let pendingFrame { displayedFrame = pendingFrame; self.pendingFrame = nil }
-        let frame = displayedFrame
+        if let pendingFrame {
+            let previous = displayedFrame
+            displayedFrame = DisplayedFrame(pendingFrame)
+            self.pendingFrame = nil
+            previous?.retire()
+        }
+        let displayed = displayedFrame
+        displayed?.beginUse()
+        let frame = displayed?.frame
         frameLock.unlock()
 
         encoder.setRenderPipelineState(pipeline)
@@ -117,7 +144,7 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         }
         encoder.endEncoding()
         commandBuffer.present(drawable)
-        if let frame { commandBuffer.addCompletedHandler { _ in frame.lease.release() } }
+        if let displayed { commandBuffer.addCompletedHandler { _ in displayed.endUse() } }
         commandBuffer.commit()
     }
     public func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { onDrawableSizeChange?(size) }
