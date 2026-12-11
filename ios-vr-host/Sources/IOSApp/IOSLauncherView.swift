@@ -104,11 +104,10 @@ struct IOSLauncherView: View {
                     .padding(16)
                     .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
                 }
-    
+                .padding(.horizontal, 14)
+                .padding(.top, 12)
+                .padding(.bottom, 18)
             }
-            .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 18)
         }
         .preferredColorScheme(.dark)
         .onAppear {
