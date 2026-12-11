@@ -954,6 +954,13 @@ final class LauncherModel {
         throw LaunchPreparationFailure.rendererTimedOut
     }
 
+    /// Marks the simple iOS Metal host as active so the shared launch pipeline can be reused.
+    func iosPresentationDidOpen() {
+        recordLifecycleEvent("iosPresentationDidOpen")
+        immersiveSpaceIsOpen = true
+        immersiveSpaceClosedDuringLaunch = false
+    }
+
     func immersiveSpaceDidOpen() {
         recordLifecycleEvent("immersiveSpaceDidOpen")
         launchLog.notice("Immersive space opened")
