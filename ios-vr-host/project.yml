@@ -51,6 +51,7 @@ targets:
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         CODE_SIGN_STYLE: Automatic
         CODE_SIGN_IDENTITY: Apple Development
+        CODE_SIGN_ENTITLEMENTS: ../visionos-windows-vr/Resources/VisionOSWindowsVR.entitlements
         OTHER_LDFLAGS:
           - $(inherited)
           - -lz
