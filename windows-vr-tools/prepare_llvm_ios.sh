@@ -5,7 +5,7 @@ set -euo pipefail
 
 usage() {
     cat <<'USAGE'
-Usage: prepare_llvm.sh [fetch|configure|build]
+Usage: prepare_llvm_ios.sh [fetch|configure|build]
 
   fetch      Fetch and verify the locked LLVM commit only.
   configure  (default) Fetch source, build host llvm-tblgen, configure iphoneos.
@@ -119,7 +119,7 @@ for tool in cmake ninja xcrun; do
         exit 1
     fi
 done
-if ! xcrun --sdk xros --show-sdk-path >/dev/null 2>&1; then
+if ! xcrun --sdk iphoneos --show-sdk-path >/dev/null 2>&1; then
     echo "The selected Xcode does not provide the iOS SDK; install/select full Xcode first." >&2
     exit 1
 fi
@@ -128,7 +128,7 @@ cmake_major="${cmake_version%%.*}"
 cmake_minor="${cmake_version#*.}"
 cmake_minor="${cmake_minor%%.*}"
 if (( cmake_major < 3 || (cmake_major == 3 && cmake_minor < 28) )); then
-    echo "CMake 3.28 or newer is required for visionOS system-name support (found $cmake_version)." >&2
+    echo "CMake 3.28 or newer is required for iOS system-name support (found $cmake_version)." >&2
     exit 1
 fi
 
@@ -156,15 +156,15 @@ fi
 # Reconstructs Madeira's recorded LLVM cache and retargets iOS 17 to visionOS
 # 27. `LLVM_TABLEGEN` points at the separately built host tool. Disable LLVM's
 # auxiliary utilities here: this LLVM revision treats cross-target utility
-# executables as app bundles during install generation, which fails for xros.
+# executables as app bundles during install generation, which fails for iphoneos.
 cmake -S "$llvm_source/llvm" -B "$ios_device_build" -G Ninja \
-    -DCMAKE_SYSTEM_NAME=visionOS \
+    -DCMAKE_SYSTEM_NAME=iOS \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
-    -DCMAKE_OSX_SYSROOT=xros \
+    -DCMAKE_OSX_SYSROOT=iphoneos \
     -DCMAKE_OSX_DEPLOYMENT_TARGET=17.0 \
     -DCMAKE_BUILD_TYPE=Release \
-    -DLLVM_HOST_TRIPLE=arm64-apple-xros27.0 \
-    -DLLVM_DEFAULT_TARGET_TRIPLE=arm64-apple-xros27.0 \
+    -DLLVM_HOST_TRIPLE=arm64-apple-ios17.0 \
+    -DLLVM_DEFAULT_TARGET_TRIPLE=arm64-apple-ios17.0 \
     -DLLVM_TARGET_ARCH=host \
     -DLLVM_TARGETS_TO_BUILD= \
     -DLLVM_ENABLE_PROJECTS= \
@@ -196,7 +196,7 @@ if [[ "$mode" == "build" ]]; then
     archive_targets=()
     while IFS= read -r target; do
         [[ -n "$target" ]] && archive_targets+=("$target")
-    done < <(ninja -C "$visionos_build" -t targets all | sed -n 's/^\(lib\/libLLVM[^:]*\.a\):.*/\1/p')
+    done < <(ninja -C "$ios_build" -t targets all | sed -n 's/^\(lib\/libLLVM[^:]*\.a\):.*/\1/p')
     if (( ${#archive_targets[@]} == 0 )); then
         echo "The iOS device Ninja graph contains no LLVM static archive targets." >&2
         exit 1
@@ -204,14 +204,14 @@ if [[ "$mode" == "build" ]]; then
     # Build the static archive closure used by the native runtime. The LLVM
     # all target also includes host-style shared libraries and fuzzer tools,
     # whose ELF linker flags are invalid for the iOS SDK.
-    cmake --build "$visionos_build" --target "${archive_targets[@]}" --parallel "$build_jobs"
+    cmake --build "$ios_build" --target "${archive_targets[@]}" --parallel "$build_jobs"
     shopt -s nullglob
-    archives=("$visionos_build/lib/"*.a)
+    archives=("$ios_build/lib/"*.a)
     if (( ${#archives[@]} == 0 )); then
-        echo "LLVM build produced no static archives under $visionos_build/lib." >&2
+        echo "LLVM build produced no static archives under $ios_build/lib." >&2
         exit 1
     fi
-    echo "LLVM iOS device archives built at $visionos_build/lib. Tests were not run."
+    echo "LLVM iOS device archives built at $ios_build/lib. Tests were not run."
 else
-    echo "LLVM source verified, host llvm-tblgen built, and xros build configured. No visionOS LLVM libraries were built."
+    echo "LLVM source verified, host llvm-tblgen built, and iOS device build configured. No iOS LLVM libraries were built."
 fi
