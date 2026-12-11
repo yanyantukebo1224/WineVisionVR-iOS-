@@ -145,9 +145,6 @@ def main():
         "-DENABLE_CCACHE=ON",
         "-DENABLE_CCACHE=OFF -DTUNE_CPU=generic -DFEX_IOS_HOST_BUILD=ON "
         f"-DOVERRIDE_VERSION=FEX-{fex_revision[:7]} -DOVERRIDE_HASH={fex_revision}"
-    ).replace(
-        "--target FEXCore FEXCore_Base",
-        "--target FEXCore FEXCore_Base JemallocLibs"
     ))
     fex_pe_script = output / "build/fex-arm64ec/build.sh"
     fex_pe_config = fex_pe_script.read_text()
