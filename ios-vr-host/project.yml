@@ -127,7 +127,14 @@ targets:
       - sdk: Metal.framework
       - sdk: AVFAudio.framework
     sources:
+      # The iOS first slice uses the direct stereo compositor. Temporal frame
+      # synthesis and neural/FSR upscaling are optional and stay out of this target.
       - path: ../windows-vr-native/Sources
+        excludes:
+          - WindowsVRFrameSynthesis.mm
+          - WindowsVRFsr3Upscaler.mm
+          - WindowsVRMetalFXUpscaler.mm
+          - WindowsVRNeuralReconstruction.mm
       - path: ../windows-vr-native/include
         headerVisibility: public
     settings:
