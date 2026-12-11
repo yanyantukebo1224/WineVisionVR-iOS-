@@ -86,11 +86,11 @@ int32_t wvr_neural_rasterize_splats_v1(WVRNeuralContext *, void *, void *,
 void wvr_metal_shader_compatibility_install(int) {}
 void wvr_metal_gpu_statistics_install(void) {}
 int wvr_metal_copy_gpu_statistics(char *buffer, uint32_t capacity) {
-    if (buffer && capacity) buffer[0] = '\\0';
+    if (buffer && capacity) buffer[0] = '\0';
     return 0;
 }
 int wvr_metal_copy_compiler_failure(char *buffer, uint32_t capacity) {
-    if (buffer && capacity) buffer[0] = '\\0';
+    if (buffer && capacity) buffer[0] = '\0';
     return 0;
 }
 int wvr_trace_thread_creation_v1(const char *, const char *) { return 0; }
