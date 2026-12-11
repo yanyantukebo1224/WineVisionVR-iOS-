@@ -20,7 +20,6 @@ done
 for pair in \
     "FEX/build-ios/FEXCore/Source/libFEXCore.a" \
     "FEX/build-ios/FEXCore/Source/libFEXCore_Base.a" \
-    "FEX/build-ios/FEXCore/Source/libJemallocLibs.a" \
     "FEX/build-ios/External/fmt/libfmt.a" \
     "FEX/build-ios/External/cephes/libcephes_128bit.a" \
     "FEX/build-ios/External/xxhash/cmake_unofficial/libxxhash.a" \
