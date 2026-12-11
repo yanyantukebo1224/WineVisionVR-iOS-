@@ -149,11 +149,18 @@ def main():
         ["git", "rev-parse", "HEAD:FEX"], cwd=source, text=True
     ).strip()
     fex_build_script = output / "build/fex-ios/build.sh"
-    fex_build_script.write_text(fex_build_script.read_text().replace(
+    fex_build_config = fex_build_script.read_text().replace(
         "-DENABLE_CCACHE=ON",
-        "-DENABLE_CCACHE=OFF -DCMAKE_SYSTEM_PROCESSOR=arm64 -DTUNE_CPU=generic -DFEX_IOS_HOST_BUILD=ON "
+        "-DENABLE_CCACHE=OFF -DCMAKE_SYSTEM_PROCESSOR:STRING=arm64 -DTUNE_CPU=generic -DFEX_IOS_HOST_BUILD=ON "
         f"-DOVERRIDE_VERSION=FEX-{fex_revision[:7]} -DOVERRIDE_HASH={fex_revision}"
-    ))
+    )
+    # A failed older configure may leave a CMakeCache with an empty processor.
+    # Force reconfiguration instead of trusting that stale cache.
+    fex_build_config = fex_build_config.replace(
+        'if [ ! -f "$B/CMakeCache.txt" ]; then',
+        'if [ ! -f "$B/CMakeCache.txt" ] || ! grep -q "^CMAKE_SYSTEM_PROCESSOR:STRING=arm64$" "$B/CMakeCache.txt"; then',
+    )
+    fex_build_script.write_text(fex_build_config)
     fex_pe_script = output / "build/fex-arm64ec/build.sh"
     fex_pe_config = fex_pe_script.read_text()
     if "-DMINGW_TRIPLE=" not in fex_pe_config:
