@@ -4,10 +4,12 @@ on:
   pull_request:
     paths:
       - "ios-vr-host/**"
+      - ".github/workflows/ios-host-package.yml"
   push:
     branches: ["ios-ar-vr-host"]
     paths:
       - "ios-vr-host/**"
+      - ".github/workflows/ios-host-package.yml"
 
 jobs:
   build-tracking-package:
