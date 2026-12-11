@@ -14,8 +14,18 @@ p=json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
 if p.get("targetPlatform") != "iOS":
     raise SystemExit("The selected runtime overlay is not an iOS device profile.")
 PY
-for archive in libFEXCore.a libFEXCore_Base.a libJemallocLibs.a libfmt.a libcephes_128bit.a libxxhash.a libsoftfloat_3e.a libntdll_unix.a libwineserver.a libwin32u_unix.a libdxmt_combined.a libgnutls.a libhogweed.a libnettle.a libgmp.a; do
+for archive in libntdll_unix.a libwineserver.a libwin32u_unix.a libdxmt_combined.a libgnutls.a libhogweed.a libnettle.a libgmp.a libavformat.a libavcodec.a libswresample.a libavutil.a; do
     [[ -s "$RUNTIME/app/Madeira/$archive" ]] || { echo "Missing iOS native archive: $RUNTIME/app/Madeira/$archive" >&2; exit 1; }
+done
+for pair in \
+    "FEX/build-ios/FEXCore/Source/libFEXCore.a" \
+    "FEX/build-ios/FEXCore/Source/libFEXCore_Base.a" \
+    "FEX/build-ios/FEXCore/Source/libJemallocLibs.a" \
+    "FEX/build-ios/External/fmt/libfmt.a" \
+    "FEX/build-ios/External/cephes/libcephes_128bit.a" \
+    "FEX/build-ios/External/xxhash/cmake_unofficial/libxxhash.a" \
+    "FEX/build-ios/External/SoftFloat-3e/libsoftfloat_3e.a"; do
+    [[ -s "$RUNTIME/$pair" ]] || { echo "Missing iOS FEX archive: $RUNTIME/$pair" >&2; exit 1; }
 done
 for resource in "$ROOT/visionos-windows-vr/Resources/Runtime/nls" "$ROOT/visionos-windows-vr/Resources/WindowsVR" "$ROOT/visionos-windows-vr/Resources/VRSmoke"; do
     [[ -d "$resource" ]] || { echo "Missing staged app resource directory: $resource" >&2; exit 1; }
