@@ -3,7 +3,7 @@ import MetalKit
 import UIKit
 
 public final class StereoMetalView: MTKView, MTKViewDelegate {
-    public struct EyeImage {
+    public struct EyeImage: @unchecked Sendable {
         public let texture: MTLTexture
         public let origin: SIMD2<Float>
         public let size: SIMD2<Float>
@@ -11,7 +11,7 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
             self.texture = texture; self.origin = origin; self.size = size
         }
     }
-    public final class FrameLease {
+    public final class FrameLease: @unchecked Sendable {
         private let lock = NSLock()
         private var opaqueLease: UnsafeMutableRawPointer?
         private let releaseHandler: (UnsafeMutableRawPointer) -> Void
@@ -24,14 +24,14 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         }
         deinit { release() }
     }
-    public struct StereoFrame {
+    public struct StereoFrame: @unchecked Sendable {
         public let left: EyeImage; public let right: EyeImage; public let lease: FrameLease
         public init(left: EyeImage, right: EyeImage, lease: FrameLease) {
             self.left = left; self.right = right; self.lease = lease
         }
     }
     private struct UVTransform { var scale: SIMD2<Float>; var offset: SIMD2<Float> }
-    private final class DisplayedFrame {
+    private final class DisplayedFrame: @unchecked Sendable {
         let frame: StereoFrame
         private let lock = NSLock()
         private var inFlight = 0
