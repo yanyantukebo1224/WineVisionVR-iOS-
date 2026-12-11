@@ -45,13 +45,6 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         GCSupportsControllerUserInteraction: true
-    info:
-      path: Generated-Info.plist
-      properties:
-        LSApplicationQueriesSchemes: [stikdebug, stikjit]
-        UIFileSharingEnabled: true
-        LSSupportsOpeningDocumentsInPlace: true
-        GCSupportsControllerUserInteraction: true
         GCSupportedGameControllers:
           - ProfileName: SpatialGamepad
     sources:
@@ -59,10 +52,7 @@ targets:
         excludes:
           - ContentView.swift
           - VisionOSWindowsVRApp.swift
-          - Rendering/WindowsVRCompositorScene.swift
-          - Rendering/WindowsVRControllerProvider.swift
-          - Rendering/WindowsVRDrawableRouter.swift
-          - Rendering/WindowsVRPresentationMath.swift
+          - Rendering
       - path: Sources/WindowsVRIOSHost
       - path: Sources/IOSApp
       - path: ${AVPPLAY_RUNTIME_SOURCE}/app/Madeira/madeira-jit.js
