@@ -42,6 +42,11 @@ jobs:
           for file in WineProcessBridge.m WineServerBridge.m FEXBridge.mm JITAllocator.c PrefixExtractor.c AVPPlayWineBuild.c IOSDisplayShim.m madeira-jit.js; do
             touch "$runtime_source/app/Madeira/$file"
           done
+          resources="visionos-windows-vr/Resources"
+          mkdir -p "$resources/Runtime/nls" "$resources/Runtime/aarch64-windows" "$resources/Runtime/arm64ec-windows" "$resources/WindowsVR" "$resources/VRSmoke" "$resources/DesktopDemo" "$resources/arm64ec-windows"
+          for file in "$resources/Runtime/aarch64-windows/ntdll.dll" "$resources/Runtime/aarch64-windows/apisetschema.dll" "$resources/Runtime/arm64ec-windows/ntdll.dll" "$resources/Runtime/arm64ec-windows/apisetschema.dll" "$resources/vr_foveal_student_fp16.wvnw" "$resources/arm64ec-windows/dockhost.exe" "$resources/arm64ec-windows/dock-notices.txt" "$resources/arm64ec-windows/dock-build.json"; do
+            touch "$file"
+          done
           cd ios-vr-host
           AVPPLAY_RUNTIME_SOURCE="$runtime_source" xcodegen generate
       - name: Compile native Metal compositor bridge for iOS Simulator
