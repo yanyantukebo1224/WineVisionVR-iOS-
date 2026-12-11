@@ -24,13 +24,12 @@ public final class VisionHandTracker {
             guard let self else { return }
             let request = VNDetectHumanHandPoseRequest()
             request.maximumHandCount = 2
-            request.minimumHandDetectionConfidence = 0.35
-            request.minimumHandPresenceConfidence = 0.35
             do {
                 let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .right)
                 try handler.perform([request])
                 let hands = (request.results ?? []).compactMap { observation -> TrackedHand? in
-                    guard let points = try? observation.recognizedPoints(.all) else { return nil }
+                    guard observation.confidence >= 0.35,
+                          let points = try? observation.recognizedPoints(.all) else { return nil }
                     let joints = points.compactMap { name, point -> TrackedHand.Joint? in
                         guard point.confidence > 0.15 else { return nil }
                         return TrackedHand.Joint(
