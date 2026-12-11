@@ -64,7 +64,7 @@ jobs:
       - name: Generate a validation project with isolated runtime placeholders
         run: |
           P="$GITHUB_WORKSPACE/.ci-runtime-placeholder"
-          mkdir -p "$P/app/Madeira/Winios" "$P/wine/fonts"
+          mkdir -p "$P/app/Madeira/Winios" "$P/wine/fonts" third-party/steam-native
           touch "$P/app/Madeira/madeira-jit.js" "$P/app/Madeira/WineProcessBridge.m" "$P/app/Madeira/WineServerBridge.m" "$P/app/Madeira/FEXBridge.mm" "$P/app/Madeira/JITAllocator.c" "$P/app/Madeira/PrefixExtractor.c" "$P/app/Madeira/AVPPlayWineBuild.c" "$P/app/Madeira/IOSDisplayShim.m"
           mkdir -p visionos-windows-vr/Resources/Runtime/nls visionos-windows-vr/Resources/Runtime/aarch64-windows visionos-windows-vr/Resources/Runtime/arm64ec-windows visionos-windows-vr/Resources/WindowsVR visionos-windows-vr/Resources/VRSmoke visionos-windows-vr/Resources/DesktopDemo visionos-windows-vr/Resources/arm64ec-windows
           touch visionos-windows-vr/Resources/Runtime/aarch64-windows/ntdll.dll visionos-windows-vr/Resources/Runtime/aarch64-windows/apisetschema.dll visionos-windows-vr/Resources/Runtime/arm64ec-windows/ntdll.dll visionos-windows-vr/Resources/Runtime/arm64ec-windows/apisetschema.dll visionos-windows-vr/Resources/arm64ec-windows/dockhost.exe visionos-windows-vr/Resources/arm64ec-windows/dock-notices.txt visionos-windows-vr/Resources/arm64ec-windows/dock-build.json
