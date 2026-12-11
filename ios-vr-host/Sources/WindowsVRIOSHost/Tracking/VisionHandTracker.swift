@@ -4,28 +4,48 @@ import Vision
 
 /// Camera-visible 2D hand landmarks based on Vision.
 /// iOS ARKit does not expose Vision-Pro-style 3D hand joints on iPhone/iPad.
-public final class VisionHandTracker {
-    public var onHands: (([TrackedHand]) -> Void)?
-    public var maximumFramesPerSecond: Double = 15
+public final class VisionHandTracker: @unchecked Sendable {
+    private final class PixelBufferBox: @unchecked Sendable {
+        let value: CVPixelBuffer
+        init(_ value: CVPixelBuffer) { self.value = value }
+    }
+
+    private let stateLock = NSLock()
+    private var handsCallback: (([TrackedHand]) -> Void)?
+    private var configuredMaximumFramesPerSecond: Double = 15
+    private var lastSubmittedTimestamp: TimeInterval = 0
+
+    public var onHands: (([TrackedHand]) -> Void)? {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return handsCallback }
+        set { stateLock.lock(); handsCallback = newValue; stateLock.unlock() }
+    }
+
+    public var maximumFramesPerSecond: Double {
+        get { stateLock.lock(); defer { stateLock.unlock() }; return configuredMaximumFramesPerSecond }
+        set { stateLock.lock(); configuredMaximumFramesPerSecond = max(1, newValue); stateLock.unlock() }
+    }
 
     private let queue = DispatchQueue(label: "org.winevisionvr.ios-hand-tracking", qos: .userInitiated)
-    private var lastSubmittedTimestamp: TimeInterval = 0
 
     public init() {}
 
     public func process(frame: ARFrame) {
-        let minimumInterval = 1.0 / max(1, maximumFramesPerSecond)
-        guard frame.timestamp - lastSubmittedTimestamp >= minimumInterval else { return }
-        lastSubmittedTimestamp = frame.timestamp
-        let pixelBuffer = frame.capturedImage
+        stateLock.lock()
+        let minimumInterval = 1.0 / max(1, configuredMaximumFramesPerSecond)
+        let shouldProcess = frame.timestamp - lastSubmittedTimestamp >= minimumInterval
+        if shouldProcess { lastSubmittedTimestamp = frame.timestamp }
+        stateLock.unlock()
+        guard shouldProcess else { return }
+
+        let pixelBuffer = PixelBufferBox(frame.capturedImage)
         let timestamp = UInt64(max(0, frame.timestamp) * 1_000_000_000)
 
-        queue.async { [weak self] in
+        queue.async { [weak self, pixelBuffer] in
             guard let self else { return }
             let request = VNDetectHumanHandPoseRequest()
             request.maximumHandCount = 2
             do {
-                let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer, orientation: .right)
+                let handler = VNImageRequestHandler(cvPixelBuffer: pixelBuffer.value, orientation: .right)
                 try handler.perform([request])
                 let hands = (request.results ?? []).compactMap { observation -> TrackedHand? in
                     guard observation.confidence >= 0.35,
@@ -58,11 +78,16 @@ public final class VisionHandTracker {
                         joints: joints
                     )
                 }
-                self.onHands?(hands)
+                self.emit(hands)
             } catch {
-                self.onHands?([])
+                self.emit([])
             }
         }
+    }
+
+    private func emit(_ hands: [TrackedHand]) {
+        let callback = onHands
+        callback?(hands)
     }
 }
 
