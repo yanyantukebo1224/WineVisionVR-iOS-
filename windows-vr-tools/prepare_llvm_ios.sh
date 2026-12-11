@@ -157,7 +157,7 @@ fi
 # 27. `LLVM_TABLEGEN` points at the separately built host tool. Disable LLVM's
 # auxiliary utilities here: this LLVM revision treats cross-target utility
 # executables as app bundles during install generation, which fails for iphoneos.
-cmake -S "$llvm_source/llvm" -B "$ios_device_build" -G Ninja \
+cmake -S "$llvm_source/llvm" -B "$ios_build" -G Ninja \
     -DCMAKE_SYSTEM_NAME=iOS \
     -DCMAKE_OSX_ARCHITECTURES=arm64 \
     -DCMAKE_OSX_SYSROOT=iphoneos \
