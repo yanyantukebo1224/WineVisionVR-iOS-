@@ -171,7 +171,11 @@ def overlay_provenance(runtime_root):
             or provenance.get("sourceRevision") != pinned["revision"]
             or provenance.get("sourceUrl") != pinned["url"]):
         fail("Prepared Madeira overlay provenance does not match the source lock.")
-    if provenance.get("integrationPatchSha256") != project_patch_hashes():
+    if provenance.get("targetPlatform") == "iOS":
+        from prepare_ios_runtime import project_patch_hashes as expected_patch_hashes
+    else:
+        expected_patch_hashes = project_patch_hashes
+    if provenance.get("integrationPatchSha256") != expected_patch_hashes():
         fail("Prepared overlay integration sources/headers changed; prepare a fresh overlay before recording or staging binaries.")
     return pinned, provenance, sha256_file(provenance_path)
 
