@@ -53,6 +53,10 @@ public final class ARKitHeadTracker: NSObject, ARSessionDelegate {
         }
     }
 
+    public func session(_ session: ARSession, didFailWithError error: Error) {
+        onTrackingState?("ARKit error: \(error.localizedDescription)")
+    }
+
     public func sessionWasInterrupted(_ session: ARSession) {
         onTrackingState?("ARKit session interrupted")
     }
