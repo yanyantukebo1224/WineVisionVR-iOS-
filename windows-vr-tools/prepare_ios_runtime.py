@@ -122,6 +122,22 @@ def main():
     atexit.register(shutil.rmtree, staging_root, ignore_errors=True)
     output = staging_root / "overlay"
     shutil.copytree(source, output, ignore=ignore_cache_files, symlinks=True)
+    # Madeira tracks these iOS-device static archives in the pinned source
+    # revision. The general overlay copier excludes *.a to avoid carrying
+    # arbitrary build outputs, so explicitly retain only this audited set.
+    for relative in (
+        "app/Madeira/libgmp.a",
+        "app/Madeira/libgnutls.a",
+        "app/Madeira/libhogweed.a",
+        "app/Madeira/libnettle.a",
+        "app/libdxmt_unix.a",
+    ):
+        original = source / relative
+        if original.is_symlink() or not original.is_file() or original.stat().st_size == 0:
+            raise SystemExit(f"Missing pinned Madeira prebuilt iOS archive: {original}")
+        destination = output / relative
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(original, destination)
     # The legacy local Metal backend includes the remote protocol's validation
     # types even when remote rendering is disabled. Preserve only its four
     # pinned source headers, without copying research build caches or tools.
