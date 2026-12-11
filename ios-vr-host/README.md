@@ -52,7 +52,7 @@ For device installation, set AVPPLAY_SIGN_APP=1 and AVPPLAY_DEVELOPMENT_TEAM to 
 
 ## Validation status
 
-The project and source files have been added, but no Xcode build, device installation, ARKit headset test, or Windows game launch has been run from this environment. The first compile is expected to expose any remaining iOS SDK availability or platform-specific linker issues. In particular, verify the WindowsRuntimePlugin iOS target and its sys/proc.h use against the selected iOS SDK.
+The iOS host sources, app target, and runtime build entrypoints are in the branch. The lightweight Swift package CI validates the ARKit/Vision tracking sources for the iOS Simulator; it does not compile the full app target or native runtime. No device installation, headset tracking test, or Windows game launch has been run from this environment. The first compile is expected to expose any remaining iOS SDK availability or platform-specific linker issues. In particular, verify the WindowsRuntimePlugin iOS target and its sys/proc.h use against the selected iOS SDK.
 
 ## Important physical limitation
 
