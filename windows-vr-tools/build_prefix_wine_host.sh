@@ -151,6 +151,11 @@ fi
     echo "Wine build did not produce the $HOST_ARCH host loader and $PE_TRIPLE wineboot.exe." >&2; exit 1;
 }
 
+# Apply and verify an ad-hoc signature on the locally built macOS Wine loader.
+# This avoids macOS terminating an unsigned host executable during wineboot.
+codesign --force --sign - --timestamp=none "$HOST_WINE"
+codesign --verify --strict "$HOST_WINE"
+
 if [[ -e "$BUILD/wineboot" || -L "$BUILD/wineboot" ]]; then
     actual_launcher="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$BUILD/wineboot")"
     expected_launcher="$(python3 -c 'import os,sys; print(os.path.realpath(sys.argv[1]))' "$HOST_WINE")"
