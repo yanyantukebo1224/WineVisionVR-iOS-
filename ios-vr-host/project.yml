@@ -158,7 +158,6 @@ targets:
       - path: ../windows-vr-native/Sources/WindowsVRCompositorBridge.mm
       - path: ../windows-vr-native/Sources/WindowsVRReconstruction.mm
       - path: ../windows-vr-native/Sources/IOSAdvancedRenderingStubs.mm
-      - path: Sources/WindowsVRIOSHost/Rendering/IOSAdvancedRenderingStubs.mm
       - path: ../windows-vr-native/include
         headerVisibility: public
     settings:
