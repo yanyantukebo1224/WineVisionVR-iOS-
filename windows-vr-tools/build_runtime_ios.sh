@@ -114,10 +114,14 @@ fi
 xcrun --sdk iphoneos libtool -static -o "$runtime_root/app/Madeira/libdxmt_combined.a" \
     "$runtime_root/build/dxmt-ios/libdxmt_unix.a" "${llvm_archives[@]}"
 fi
-cp "$runtime_root/toolchains/gnutls-ios/lib/libgnutls.a" "$runtime_root/app/Madeira/libgnutls.a"
-cp "$runtime_root/toolchains/gnutls-ios/lib/libhogweed.a" "$runtime_root/app/Madeira/libhogweed.a"
-cp "$runtime_root/toolchains/gnutls-ios/lib/libnettle.a" "$runtime_root/app/Madeira/libnettle.a"
-cp "$runtime_root/toolchains/gnutls-ios/lib/libgmp.a" "$runtime_root/app/Madeira/libgmp.a"
+# Only replace the tracked archives when a local rebuild actually ran.
+# Otherwise retain the verified prebuilt iOS-device copies from Madeira.
+if [[ -s "$runtime_root/toolchains/gnutls-ios/lib/libgnutls.a" ]]; then
+    cp "$runtime_root/toolchains/gnutls-ios/lib/libgnutls.a" "$runtime_root/app/Madeira/libgnutls.a"
+    cp "$runtime_root/toolchains/gnutls-ios/lib/libhogweed.a" "$runtime_root/app/Madeira/libhogweed.a"
+    cp "$runtime_root/toolchains/gnutls-ios/lib/libnettle.a" "$runtime_root/app/Madeira/libnettle.a"
+    cp "$runtime_root/toolchains/gnutls-ios/lib/libgmp.a" "$runtime_root/app/Madeira/libgmp.a"
+fi
 if [[ "${AVPPLAY_ENABLE_D3D12:-0}" != "1" ]]; then
     python3 "$task_root/windows-vr-tools/resource_receipt.py" native --runtime-source "$runtime_root"
 fi
