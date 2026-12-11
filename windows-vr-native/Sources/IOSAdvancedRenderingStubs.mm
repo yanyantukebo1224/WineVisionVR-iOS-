@@ -7,6 +7,9 @@
 #include "WindowsVRGuestFoveation.h"
 #include "WindowsVRMetalFXUpscaler.h"
 #include "WindowsVRNeuralReconstruction.h"
+#include "WindowsVRMetalDiagnostics.h"
+#include "WindowsVRThreadDump.h"
+#include "WindowsVRThreadTrace.h"
 
 extern "C" {
 void *wvr_fsr3_create_v1(void *) { return nullptr; }
@@ -79,4 +82,17 @@ int32_t wvr_neural_predict_ane_v1(WVRNeuralContext *, void *, void *) { return -
 int32_t wvr_neural_load_splats_v1(WVRNeuralContext *, const char *) { return -1; }
 int32_t wvr_neural_rasterize_splats_v1(WVRNeuralContext *, void *, void *,
     uint32_t, uint32_t) { return -1; }
+
+void wvr_metal_shader_compatibility_install(int) {}
+void wvr_metal_gpu_statistics_install(void) {}
+int wvr_metal_copy_gpu_statistics(char *buffer, uint32_t capacity) {
+    if (buffer && capacity) buffer[0] = '\\0';
+    return 0;
+}
+int wvr_metal_copy_compiler_failure(char *buffer, uint32_t capacity) {
+    if (buffer && capacity) buffer[0] = '\\0';
+    return 0;
+}
+int wvr_trace_thread_creation_v1(const char *, const char *) { return 0; }
+void wvr_dump_thread_stacks_v1(const char *, const char *) {}
 }
