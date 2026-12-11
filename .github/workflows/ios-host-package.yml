@@ -137,7 +137,7 @@ jobs:
               "sanitizer": "windows-vr-tools/sanitize_prefix_snapshot.py",
           }
           (root / "prefix-template-provenance.json").write_text(
-              json.dumps(provenance, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+              json.dumps(provenance, indent=2, sort_keys=True) + "\n", encoding="utf-8"
           )
           PY
           python3 windows-vr-tools/resource_receipt.py validate-prefix \
