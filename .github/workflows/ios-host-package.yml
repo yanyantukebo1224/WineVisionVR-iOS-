@@ -129,6 +129,8 @@ jobs:
             tar -xf "$ARCHIVE" -C .toolchains
           fi
           test -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/arm64ec-w64-mingw32-clang++"
+          test -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/aarch64-w64-mingw32-clang"
+          test -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/x86_64-w64-mingw32-clang"
 
       - name: Build or reuse the pinned host Wine and clean prefix
         run: |
@@ -161,7 +163,7 @@ jobs:
       - name: Restore iOS native and guest build outputs
         uses: actions/cache@v4
         with:
-          key: winevision-ios-runtime-xcode27-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/llvm.lock.json', 'windows-vr-tools/prepare_ios_runtime.py', 'windows-vr-tools/prepare_llvm_ios.sh', 'windows-vr-tools/build_runtime_ios.sh', 'windows-vr-tools/build_wine_guest_resources.sh', 'windows-vr-openxr/**', 'windows-vr-openvr/**') }}
+          key: winevision-ios-runtime-xcode27-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/llvm.lock.json', 'windows-vr-tools/prepare_ios_runtime.py', 'windows-vr-tools/prepare_llvm_ios.sh', 'windows-vr-tools/build_runtime_ios.sh', 'windows-vr-tools/build_wine_guest_resources.sh', 'windows-runtime-plugin/patches/**', 'windows-vr-ngx/patches/**', 'windows-vr-openxr/**', 'windows-vr-openvr/**', 'windows-vr-native/include/**', 'windows-vr-metal/Sources/**') }}
           path: |
             runtime-source-ios/FEX/build-ios
             runtime-source-ios/FEX/build-arm64ec-avp
