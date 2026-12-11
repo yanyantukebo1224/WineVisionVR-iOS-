@@ -247,6 +247,7 @@ jobs:
             runtime-source-ios/toolchains/llvm-host-build
             runtime-source-ios/toolchains/llvm-ios-build
             runtime-source-ios/toolchains/gnutls-ios
+          runtime-source-ios/build/gnutls-ios
             runtime-source-ios/toolchains/ffmpeg-ios
             runtime-source-ios/build/freetype-ios
             runtime-source-ios/build/ntdll-unix/obj
