@@ -194,7 +194,6 @@ targets:
           - $(inherited)
           - -lFEXCore
           - -lFEXCore_Base
-          - -lJemallocLibs
           - -lfmt
           - -lcephes_128bit
           - -lxxhash
