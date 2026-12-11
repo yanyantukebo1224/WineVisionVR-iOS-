@@ -122,6 +122,20 @@ def main():
     atexit.register(shutil.rmtree, staging_root, ignore_errors=True)
     output = staging_root / "overlay"
     shutil.copytree(source, output, ignore=ignore_cache_files, symlinks=True)
+    # Preserve compiler diagnostics for generated native unixlib builds. The
+    # upstream helper redirects each translation unit's stderr to .err files;
+    # without surfacing them, CI only reports a list of failed objects.
+    ntdll_build = output / "build/ntdll-unix/build.sh"
+    ntdll_text = ntdll_build.read_text(encoding="utf-8")
+    fn_start = ntdll_text.index("compile_unixlib() {")
+    fn_end = ntdll_text.index("\n}\n", fn_start) + 3
+    fn = ntdll_text[fn_start:fn_end]
+    failed = '        echo "FAILED"\n        FAILED=$((FAILED + 1))\n        FAILED_FILES="$FAILED_FILES $name"'
+    diagnostic = failed + '\n        echo "--- $name compiler diagnostics ---" >&2\n        tail -n 60 "$OBJ_DIR/$name.err" >&2 || true'
+    if failed not in fn:
+        raise SystemExit("Could not add diagnostics to the generated Wine unixlib compiler.")
+    ntdll_text = ntdll_text[:fn_start] + fn.replace(failed, diagnostic, 1) + ntdll_text[fn_end:]
+    ntdll_build.write_text(ntdll_text, encoding="utf-8")
     # Madeira tracks these iOS-device static archives in the pinned source
     # revision. The general overlay copier excludes *.a to avoid carrying
     # arbitrary build outputs, so explicitly retain only this audited set.
