@@ -105,6 +105,15 @@ jobs:
           brew install cmake ninja meson pkg-config autoconf automake libtool bison flex sevenzip xcodegen
           echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
 
+      - name: Restore pinned third-party source checkouts
+        uses: actions/cache@v4
+        with:
+          key: winevision-source-pins-${{ runner.os }}-${{ hashFiles('windows-vr-tools/sources.lock.json') }}
+          restore-keys: |
+            winevision-source-pins-${{ runner.os }}-
+          path: third-party
+          save-always: true
+
       - name: Acquire all exact source pins
         run: |
           python3 windows-vr-tools/fetch_sources.py --cache-root "$AVPPLAY_SOURCE_CACHE_ROOT"
@@ -116,6 +125,7 @@ jobs:
           path: |
             .toolchains/llvm-mingw-20260421-ucrt-macos-universal
             .prefix-wine-host
+          save-always: true
 
       - name: Download and verify pinned LLVM-MinGW if not cached
         run: |
