@@ -13,78 +13,98 @@ struct IOSLauncherView: View {
     var body: some View {
         ZStack {
             IOSVRHostView(controller: host).ignoresSafeArea()
-            VStack(spacing: 12) {
-                HStack {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text("WineVision VR").font(.headline)
-                        Text(host.status).font(.caption).foregroundStyle(.secondary)
-                    }
+            if model.hasAcceptedLaunch {
+                VStack {
                     Spacer()
-                    Button {
-                        isShowingHostDetails.toggle()
-                    } label: {
-                        Image(systemName: "hand.raised.fingers.spread").font(.title3)
-                    }
-                    .accessibilityLabel("Tracking status")
-                }
-                .padding(12)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
-
-                Spacer()
-
-                VStack(alignment: .leading, spacing: 12) {
-                    Text(model.manifest?.title ?? "Select a Windows VR game")
-                        .font(.title3.bold())
-                    if let error = model.launchError {
-                        Text(error).font(.footnote).foregroundStyle(.red)
-                    } else if let reason = model.launchUnavailableReason, model.manifest != nil {
-                        Text(reason).font(.footnote).foregroundStyle(.secondary)
-                    }
-
                     HStack {
-                        Button("Import manifest") { importingManifest = true }
-                            .buttonStyle(.bordered)
-                        Button("Game folder") { importingGameFolder = true }
-                            .buttonStyle(.bordered)
-                    }
-
-                    HStack {
-                        Button {
-                            do { try model.selectVRSmoke() }
-                            catch { model.presentLibraryError(error) }
-                        } label: {
-                            Label("Built-in VR test", systemImage: "cube.transparent")
-                        }
-                        .buttonStyle(.bordered)
-                        .disabled(!model.canChangeSelection)
-
                         Spacer()
-
-                        if model.hasAcceptedLaunch {
-                            Button(role: .destructive) {
-                                Task { await model.stop() }
+                        Button(role: .destructive) {
+                            Task { await model.stop() }
+                        } label: {
+                            Image(systemName: "stop.fill")
+                                .font(.headline)
+                                .padding(14)
+                        }
+                        .buttonStyle(.borderedProminent)
+                        .disabled(model.isStopping || model.stopRequested)
+                    }
+                }
+                .padding(20)
+            } else {
+                VStack(spacing: 12) {
+                    HStack {
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("WineVision VR").font(.headline)
+                            Text(host.status).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button {
+                            isShowingHostDetails.toggle()
+                        } label: {
+                            Image(systemName: "hand.raised.fingers.spread").font(.title3)
+                        }
+                        .accessibilityLabel("Tracking status")
+                    }
+                    .padding(12)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16))
+    
+                    Spacer()
+    
+                    VStack(alignment: .leading, spacing: 12) {
+                        Text(model.manifest?.title ?? "Select a Windows VR game")
+                            .font(.title3.bold())
+                        if let error = model.launchError {
+                            Text(error).font(.footnote).foregroundStyle(.red)
+                        } else if let reason = model.launchUnavailableReason, model.manifest != nil {
+                            Text(reason).font(.footnote).foregroundStyle(.secondary)
+                        }
+    
+                        HStack {
+                            Button("Import manifest") { importingManifest = true }
+                                .buttonStyle(.bordered)
+                            Button("Game folder") { importingGameFolder = true }
+                                .buttonStyle(.bordered)
+                        }
+    
+                        HStack {
+                            Button {
+                                do { try model.selectVRSmoke() }
+                                catch { model.presentLibraryError(error) }
                             } label: {
-                                Label("Stop", systemImage: "stop.fill")
+                                Label("Built-in VR test", systemImage: "cube.transparent")
                             }
                             .buttonStyle(.bordered)
-                            .disabled(model.isStopping || model.stopRequested)
-                        } else {
-                            Button {
-                                Task { await startGame() }
-                            } label: {
-                                Label(model.isLaunching ? "Starting…" : "Play", systemImage: "play.fill")
+                            .disabled(!model.canChangeSelection)
+    
+                            Spacer()
+    
+                            if model.hasAcceptedLaunch {
+                                Button(role: .destructive) {
+                                    Task { await model.stop() }
+                                } label: {
+                                    Label("Stop", systemImage: "stop.fill")
+                                }
+                                .buttonStyle(.bordered)
+                                .disabled(model.isStopping || model.stopRequested)
+                            } else {
+                                Button {
+                                    Task { await startGame() }
+                                } label: {
+                                    Label(model.isLaunching ? "Starting…" : "Play", systemImage: "play.fill")
+                                }
+                                .buttonStyle(.borderedProminent)
+                                .disabled(!model.canLaunch || model.presentationModeDraft != .immersiveVR)
                             }
-                            .buttonStyle(.borderedProminent)
-                            .disabled(!model.canLaunch || model.presentationModeDraft != .immersiveVR)
                         }
+    
+                        Text(host.handStatus)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                     }
-
-                    Text(host.handStatus)
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    .padding(16)
+                    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
                 }
-                .padding(16)
-                .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 20))
+    
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
