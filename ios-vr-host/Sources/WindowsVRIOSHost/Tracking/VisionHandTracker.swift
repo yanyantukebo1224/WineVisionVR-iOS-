@@ -30,10 +30,23 @@ public final class VisionHandTracker {
                 let hands = (request.results ?? []).compactMap { observation -> TrackedHand? in
                     guard observation.confidence >= 0.35,
                           let points = try? observation.recognizedPoints(.all) else { return nil }
-                    let joints = points.compactMap { name, point -> TrackedHand.Joint? in
-                        guard point.confidence > 0.15 else { return nil }
+                    let jointNames: [(VNHumanHandPoseObservation.JointName, String)] = [
+                        (.wrist, "wrist"),
+                        (.thumbCMC, "thumbCMC"), (.thumbMP, "thumbMP"),
+                        (.thumbIP, "thumbIP"), (.thumbTip, "thumbTip"),
+                        (.indexMCP, "indexMCP"), (.indexPIP, "indexPIP"),
+                        (.indexDIP, "indexDIP"), (.indexTip, "indexTip"),
+                        (.middleMCP, "middleMCP"), (.middlePIP, "middlePIP"),
+                        (.middleDIP, "middleDIP"), (.middleTip, "middleTip"),
+                        (.ringMCP, "ringMCP"), (.ringPIP, "ringPIP"),
+                        (.ringDIP, "ringDIP"), (.ringTip, "ringTip"),
+                        (.littleMCP, "littleMCP"), (.littlePIP, "littlePIP"),
+                        (.littleDIP, "littleDIP"), (.littleTip, "littleTip")
+                    ]
+                    let joints = jointNames.compactMap { key, name -> TrackedHand.Joint? in
+                        guard let point = points[key], point.confidence > 0.15 else { return nil }
                         return TrackedHand.Joint(
-                            name: name.rawValue,
+                            name: name,
                             position: SIMD2<Float>(Float(point.location.x), Float(point.location.y)),
                             confidence: point.confidence
                         )
