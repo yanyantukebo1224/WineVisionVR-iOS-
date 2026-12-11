@@ -49,10 +49,11 @@ jobs:
           done
           cd ios-vr-host
           AVPPLAY_RUNTIME_SOURCE="$runtime_source" xcodegen generate
-      - name: Compile native Metal compositor bridge for iOS Simulator
+      - name: Compile native Metal compositor bridge for iOS device arm64
         run: |
           xcodebuild -project ios-vr-host/WineVisionVRiOS.xcodeproj \
             -target WindowsVRNativeBridge \
-            -sdk iphonesimulator \
+            -sdk iphoneos \
             -configuration Debug \
+            ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO build
