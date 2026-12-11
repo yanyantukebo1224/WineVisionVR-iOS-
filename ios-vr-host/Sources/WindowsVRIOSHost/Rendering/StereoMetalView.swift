@@ -28,10 +28,10 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         public let left: EyeImage
         public let right: EyeImage
         public let lease: FrameLease
-        public let producerReadyEvent: MTLSharedEvent
+        public let producerReadyEvent: MTLSharedEvent?
         public let producerReadyValue: UInt64
         public init(left: EyeImage, right: EyeImage, lease: FrameLease,
-                    producerReadyEvent: MTLSharedEvent, producerReadyValue: UInt64) {
+                    producerReadyEvent: MTLSharedEvent?, producerReadyValue: UInt64) {
             self.left = left
             self.right = right
             self.lease = lease
@@ -126,8 +126,7 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
 
     public func draw(in view: MTKView) {
         guard let drawable = currentDrawable, let pass = currentRenderPassDescriptor,
-              let commandBuffer = commandQueue?.makeCommandBuffer(), let pipeline, let sampler,
-              let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else { return }
+              let commandBuffer = commandQueue?.makeCommandBuffer(), let pipeline, let sampler else { return }
         frameLock.lock()
         if let pendingFrame {
             let previous = displayedFrame
@@ -140,12 +139,18 @@ public final class StereoMetalView: MTKView, MTKViewDelegate {
         let frame = displayed?.frame
         frameLock.unlock()
 
+        if let frame, let readyEvent = frame.producerReadyEvent {
+            // Encode the GPU dependency before opening a render encoder.
+            commandBuffer.encodeWaitForEvent(readyEvent, value: frame.producerReadyValue)
+        }
+        guard let encoder = commandBuffer.makeRenderCommandEncoder(descriptor: pass) else {
+            displayed?.endUse()
+            return
+        }
         encoder.setRenderPipelineState(pipeline)
         let half = Double(drawable.texture.width) * 0.5
         let height = Double(drawable.texture.height)
         if let frame {
-            // The producer's shared event is the GPU ownership hand-off.
-            commandBuffer.encodeWaitForEvent(frame.producerReadyEvent, value: frame.producerReadyValue)
             encoder.setViewport(MTLViewport(originX: 0, originY: 0, width: half, height: height, znear: 0, zfar: 1))
             var uv = UVTransform(scale: frame.left.size, offset: frame.left.origin)
             encoder.setFragmentBytes(&uv, length: MemoryLayout<UVTransform>.stride, index: 0)
