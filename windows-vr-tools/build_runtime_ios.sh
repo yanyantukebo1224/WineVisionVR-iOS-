@@ -35,8 +35,23 @@ if (( ${#llvm_archives[@]} == 0 )); then
     echo "No LLVM static archives found under runtime-source-ios/toolchains/llvm-ios-build/lib." >&2
     exit 1
 fi
-# Use the original pinned iOS device build scripts; no xros artifacts are reused.
-bash "$runtime_root/build/gnutls-ios/build.sh"
+# Reuse Madeira's audited iOS-device archives when they are present in the
+# pinned source tree. Build only missing outputs; never relabel macOS/xros libs.
+gnutls_archives=(
+    "$runtime_root/app/Madeira/libgmp.a"
+    "$runtime_root/app/Madeira/libgnutls.a"
+    "$runtime_root/app/Madeira/libhogweed.a"
+    "$runtime_root/app/Madeira/libnettle.a"
+)
+have_gnutls=1
+for archive in "${gnutls_archives[@]}"; do
+    [[ -s "$archive" ]] || have_gnutls=0
+done
+if (( have_gnutls )); then
+    echo "Reusing Madeira's pinned iOS GMP/GnuTLS/Nettle archives."
+else
+    bash "$runtime_root/build/gnutls-ios/build.sh"
+fi
 bash "$runtime_root/build/ffmpeg/build.sh"
 bash "$runtime_root/build/fex-ios/build.sh"
 # The prepared source overlay intentionally excludes generated Wine build
@@ -87,12 +102,14 @@ bash "$runtime_root/build/wineserver/build.sh"
 rm -f "$runtime_root/build/win32u-unix/obj/libwin32u_unix.a"
 bash "$runtime_root/build/win32u-unix/build.sh"
 if [[ "${AVPPLAY_ENABLE_D3D12:-0}" != "1" ]]; then
+# Madeira also tracks its iOS-device DXMT archive in the pinned source tree.
+# Reuse it as the baseline and build DXMT only if that exact archive is absent.
+mkdir -p "$runtime_root/build/dxmt-ios"
+if [[ -s "$runtime_root/app/libdxmt_unix.a" && ! -s "$runtime_root/build/dxmt-ios/libdxmt_unix.a" ]]; then
+    cp "$runtime_root/app/libdxmt_unix.a" "$runtime_root/build/dxmt-ios/libdxmt_unix.a"
+fi
+if [[ ! -s "$runtime_root/build/dxmt-ios/libdxmt_unix.a" ]]; then
     bash "$runtime_root/build/dxmt-ios/build.sh"
-# Upstream DXMT's script only refreshes a pre-existing combined archive; create
-# its initial native closure explicitly, without reusing an iOS archive.
-if [[ ! -f "$runtime_root/build/dxmt-ios/libdxmt_unix.a" ]]; then
-    echo "DXMT build did not produce build/dxmt-ios/libdxmt_unix.a." >&2
-    exit 1
 fi
 xcrun --sdk iphoneos libtool -static -o "$runtime_root/app/Madeira/libdxmt_combined.a" \
     "$runtime_root/build/dxmt-ios/libdxmt_unix.a" "${llvm_archives[@]}"
