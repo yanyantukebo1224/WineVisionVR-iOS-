@@ -1,0 +1,18 @@
+name: iOS Host Package
+
+on:
+  pull_request:
+    paths:
+      - "ios-vr-host/**"
+  push:
+    branches: ["ios-ar-vr-host"]
+    paths:
+      - "ios-vr-host/**"
+
+jobs:
+  build-tracking-package:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build ARKit and Vision tracking package for iOS Simulator
+        run: xcodebuild -packagePath ios-vr-host -scheme WindowsVRIOSHost -destination "generic/platform=iOS Simulator" build
