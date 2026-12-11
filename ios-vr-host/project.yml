@@ -9,12 +9,24 @@ packages:
   WindowsVRMetal:
     path: ../windows-vr-metal
 targets:
+  WindowsVRCoreIOS:
+    type: framework
+    platform: iOS
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: org.avpplay.winevision-ios.core-validation
+        PRODUCT_NAME: WindowsVRCore
+        PRODUCT_MODULE_NAME: WindowsVRCore
+        IPHONEOS_DEPLOYMENT_TARGET: "17.0"
+        SWIFT_VERSION: "5.9"
+        GENERATE_INFOPLIST_FILE: YES
+    sources:
+      - path: ../windows-vr/Sources/WindowsVRCore
   WineVisionIOSHostSwift:
     type: framework
     platform: iOS
     dependencies:
-      - package: WindowsVRCore
-        product: WindowsVRCore
+      - target: WindowsVRCoreIOS
       - target: WindowsVRNativeBridge
     settings:
       base:
