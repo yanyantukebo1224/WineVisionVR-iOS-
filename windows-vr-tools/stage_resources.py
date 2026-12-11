@@ -273,9 +273,33 @@ def validate_prefix_provenance(path, template, expected_revision):
         fail(f"Cannot read Wine prefix template provenance {path}: {exc}")
     if not isinstance(provenance, dict):
         fail("Wine prefix template provenance must be a JSON object.")
-    if (provenance.get("schemaVersion") != 1
-            or provenance.get("madeiraRevision") != expected_revision
-            or provenance.get("templateSha256") != sha256_file(template)
+    common_valid = (
+        provenance.get("schemaVersion") == 1
+        and provenance.get("madeiraRevision") == expected_revision
+        and provenance.get("templateSha256") == sha256_file(template)
+    )
+    if provenance.get("sourceArtifact") is True:
+        origin = (
+            "https://raw.githubusercontent.com/willfaust/Madeira/"
+            f"{expected_revision}/app/Madeira/prefix-template.tar.gz"
+        )
+        receipt_path = path.parent / "prefix-portability-receipt.json"
+        regular_file(receipt_path, "Upstream prefix portability receipt")
+        try:
+            receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+        except (OSError, UnicodeError, json.JSONDecodeError) as exc:
+            fail(f"Cannot read upstream prefix portability receipt {receipt_path}: {exc}")
+        if (not common_valid
+                or provenance.get("originUrl") != origin
+                or provenance.get("sourcePath") != "app/Madeira/prefix-template.tar.gz"
+                or provenance.get("wineExecuted") is not False
+                or provenance.get("sourceArchiveSha256") != receipt.get("sourceArchiveSha256")
+                or provenance.get("portabilityReceiptSha256") != sha256_file(receipt_path)
+                or receipt.get("operation") != "remove-host-links-without-dereferencing"
+                or receipt.get("portableArchiveSha256") != sha256_file(template)):
+            fail("Upstream prefix artifact provenance or portability receipt does not match the pinned Madeira archive.")
+        return provenance
+    if (not common_valid
             or provenance.get("originUrl") != "https://raw.githubusercontent.com/willfaust/Madeira/48f976429c189f8396e23d251d8a82f43c705922/tools/build-prefix-snapshot.sh"
             or provenance.get("creationCommand") != "bash tools/build-prefix-snapshot.sh"
             or provenance.get("wineExecuted") is not True
