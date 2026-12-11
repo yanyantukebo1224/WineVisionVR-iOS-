@@ -40,7 +40,7 @@ llvm_revision="$(read_lock revision)"
 runtime_toolchains="$runtime_root/toolchains"
 toolchains_input="${AVPPLAY_IOS_LLVM_TOOLCHAINS_ROOT:-$runtime_toolchains}"
 if [[ "$toolchains_input" != /* ]]; then
-    echo "AVPPLAY_LLVM_TOOLCHAINS_ROOT must be an absolute path." >&2
+    echo "AVPPLAY_IOS_LLVM_TOOLCHAINS_ROOT must be an absolute path." >&2
     exit 1
 fi
 mkdir -p "$toolchains_input"
@@ -153,7 +153,7 @@ if [[ ! -x "$host_objcopy" ]]; then
     exit 1
 fi
 
-# Reconstructs Madeira's recorded LLVM cache and retargets iOS 17 to visionOS
+# Reconstructs Madeira's recorded LLVM cache and configures the pinned iOS 17 device target
 # 27. `LLVM_TABLEGEN` points at the separately built host tool. Disable LLVM's
 # auxiliary utilities here: this LLVM revision treats cross-target utility
 # executables as app bundles during install generation, which fails for iphoneos.
