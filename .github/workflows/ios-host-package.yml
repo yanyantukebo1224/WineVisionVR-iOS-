@@ -82,89 +82,76 @@ jobs:
             CODE_SIGNING_ALLOWED=NO build
 
   build-prefix-template:
-    # Keep host Wine/prefix bootstrap on the stable macOS 15 runner.
-    # The xcode-27 runner was terminating wineboot with SIGKILL.
+    # Madeira already ships this exact pinned prefix snapshot. Import and
+    # sanitize it instead of compiling a host Wine loader and running wineboot.
     runs-on: macos-15
-    timeout-minutes: 240
+    timeout-minutes: 20
     env:
-      AVPPLAY_BUILD_JOBS: "4"
-      AVPPLAY_SOURCE_CACHE_ROOT: ${{ github.workspace }}/third-party
-      AVPPLAY_LLVM_MINGW_ROOT: ${{ github.workspace }}/.toolchains/llvm-mingw-20260421-ucrt-macos-universal
-      AVPPLAY_PREFIX_BUILD_ROOT: ${{ github.workspace }}/.prefix-wine-host
-      AVPPLAY_PREFIX_WINE_BUILD_ROOT: ${{ github.workspace }}/.prefix-wine-host/build
       AVPPLAY_PREFIX_OUTPUT_ROOT: ${{ github.workspace }}/.prefix-wine-host/artifact
     steps:
       - uses: actions/checkout@v4
 
-      - name: Install host Wine build dependencies
+      - name: Fetch the prefix archive from the exact locked Madeira revision
         run: |
-          brew install cmake ninja meson pkg-config autoconf automake libtool bison flex sevenzip
-          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+          set -euo pipefail
+          MADEIRA_REVISION="$(python3 -c 'import json; print(next(s["revision"] for s in json.load(open("windows-vr-tools/sources.lock.json"))["sources"] if s["name"] == "madeira"))')"
+          BASE="https://raw.githubusercontent.com/willfaust/Madeira/$MADEIRA_REVISION"
+          mkdir -p "$AVPPLAY_PREFIX_OUTPUT_ROOT"
+          curl --fail --location --retry 3 "$BASE/app/Madeira/prefix-template.tar.gz" \
+            -o "$AVPPLAY_PREFIX_OUTPUT_ROOT/source-prefix-template.tar.gz"
+          curl --fail --location --retry 3 "$BASE/tools/check-prefix-template.sh" \
+            -o "$RUNNER_TEMP/check-prefix-template.sh"
+          bash "$RUNNER_TEMP/check-prefix-template.sh" "$AVPPLAY_PREFIX_OUTPUT_ROOT/source-prefix-template.tar.gz"
+          echo "MADEIRA_REVISION=$MADEIRA_REVISION" >> "$GITHUB_ENV"
 
-      - name: Restore pinned third-party source checkouts
-        uses: actions/cache@v4
-        with:
-          key: winevision-prefix-sources-${{ runner.os }}-${{ hashFiles('windows-vr-tools/sources.lock.json') }}
-          restore-keys: |
-            winevision-prefix-sources-${{ runner.os }}-
-          path: third-party
-          save-always: true
-
-      - name: Restore host Wine build and LLVM-MinGW cache
-        uses: actions/cache@v4
-        with:
-          key: winevision-prefix-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/build_prefix_wine_host.sh', 'windows-vr-tools/create_prefix_snapshot.sh', 'windows-vr-tools/patches/0001-prefix-host-optional-ios-hooks.patch', 'windows-vr-tools/patches/0002-prefix-temporary-directory.patch') }}
-          restore-keys: |
-            winevision-prefix-host-${{ runner.os }}-${{ runner.arch }}-
-            winevision-ios-prefix-xcode27-${{ runner.os }}-${{ runner.arch }}-
-          path: |
-            .toolchains/llvm-mingw-20260421-ucrt-macos-universal
-            .prefix-wine-host
-          save-always: true
-
-      - name: Download and verify pinned LLVM-MinGW if not cached
+      - name: Sanitize and validate the shipped prefix without executing Wine
         run: |
-          if [[ ! -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/aarch64-w64-mingw32-clang" ]]; then
-            mkdir -p .toolchains
-            ARCHIVE="$RUNNER_TEMP/llvm-mingw-20260421-ucrt-macos-universal.tar.xz"
-            curl --fail --location --retry 3 \
-              https://github.com/mstorsjo/llvm-mingw/releases/download/20260421/llvm-mingw-20260421-ucrt-macos-universal.tar.xz \
-              -o "$ARCHIVE"
-            echo "bd85a3975723815cef28dbbd2ca2cb0c926f6b348a12a0453f39f7af273cb3f7  $ARCHIVE" | shasum -a 256 -c -
-            tar -xf "$ARCHIVE" -C .toolchains
-          fi
-          test -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/aarch64-w64-mingw32-clang"
-
-      - name: Acquire pinned Madeira source
-        run: |
-          python3 windows-vr-tools/fetch_sources.py --cache-root "$AVPPLAY_SOURCE_CACHE_ROOT"
-
-      - name: Build or reuse host Wine and generate prefix template
-        run: |
-          AVPPLAY_MADEIRA_SOURCE_ROOT="$AVPPLAY_SOURCE_CACHE_ROOT/madeira" \
-          AVPPLAY_PREFIX_BUILD_ROOT="$AVPPLAY_PREFIX_BUILD_ROOT" \
-          AVPPLAY_LLVM_MINGW_ROOT="$AVPPLAY_LLVM_MINGW_ROOT" \
-          AVPPLAY_PREFIX_HOST_ARCH=arm64 \
-            bash windows-vr-tools/build_prefix_wine_host.sh
-          WINEDLLOVERRIDES="winemac.drv,mscoree,mshtml=" \
-          AVPPLAY_MADEIRA_SOURCE_ROOT="$AVPPLAY_SOURCE_CACHE_ROOT/madeira" \
-          AVPPLAY_PREFIX_BUILD_ROOT="$AVPPLAY_PREFIX_BUILD_ROOT" \
-          AVPPLAY_PREFIX_WINE_BUILD_ROOT="$AVPPLAY_PREFIX_WINE_BUILD_ROOT" \
-          AVPPLAY_PREFIX_OUTPUT_ROOT="$AVPPLAY_PREFIX_OUTPUT_ROOT" \
-          AVPPLAY_PREFIX_WINE_BIN="$AVPPLAY_PREFIX_WINE_BUILD_ROOT/wine" \
-          AVPPLAY_PREFIX_WINEBOOT_BIN="$AVPPLAY_PREFIX_WINE_BUILD_ROOT/wineboot" \
-            bash windows-vr-tools/create_prefix_snapshot.sh
+          set -euo pipefail
+          python3 windows-vr-tools/sanitize_prefix_snapshot.py \
+            --source "$AVPPLAY_PREFIX_OUTPUT_ROOT/source-prefix-template.tar.gz" \
+            --output "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template.tar.gz" \
+            --receipt "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-portability-receipt.json"
+          python3 - "$AVPPLAY_PREFIX_OUTPUT_ROOT" "$MADEIRA_REVISION" <<'PY'
+          import hashlib, json, pathlib, sys
+          root = pathlib.Path(sys.argv[1])
+          revision = sys.argv[2]
+          def sha(path):
+              h = hashlib.sha256()
+              with path.open("rb") as stream:
+                  for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+                      h.update(chunk)
+              return h.hexdigest()
+          receipt_path = root / "prefix-portability-receipt.json"
+          receipt = json.loads(receipt_path.read_text(encoding="utf-8"))
+          archive = root / "prefix-template.tar.gz"
+          provenance = {
+              "schemaVersion": 1,
+              "sourceArtifact": True,
+              "originUrl": f"https://raw.githubusercontent.com/willfaust/Madeira/{revision}/app/Madeira/prefix-template.tar.gz",
+              "sourcePath": "app/Madeira/prefix-template.tar.gz",
+              "madeiraRevision": revision,
+              "templateSha256": sha(archive),
+              "sourceArchiveSha256": receipt["sourceArchiveSha256"],
+              "portabilityReceiptSha256": sha(receipt_path),
+              "wineExecuted": False,
+              "sanitizer": "windows-vr-tools/sanitize_prefix_snapshot.py",
+          }
+          (root / "prefix-template-provenance.json").write_text(
+              json.dumps(provenance, indent=2, sort_keys=True) + "\\n", encoding="utf-8"
+          )
+          PY
           python3 windows-vr-tools/resource_receipt.py validate-prefix \
             --template "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template.tar.gz" \
             --provenance "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template-provenance.json"
 
-      - name: Upload validated prefix template
+      - name: Upload validated pinned prefix template
         uses: actions/upload-artifact@v4
         with:
           name: WineVisionVR-Prefix-Template
           path: |
             .prefix-wine-host/artifact/prefix-template.tar.gz
             .prefix-wine-host/artifact/prefix-template-provenance.json
+            .prefix-wine-host/artifact/prefix-portability-receipt.json
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
