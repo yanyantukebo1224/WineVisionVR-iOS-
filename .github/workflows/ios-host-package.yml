@@ -116,6 +116,7 @@ jobs:
           key: winevision-prefix-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/build_prefix_wine_host.sh', 'windows-vr-tools/create_prefix_snapshot.sh', 'windows-vr-tools/patches/0001-prefix-host-optional-ios-hooks.patch', 'windows-vr-tools/patches/0002-prefix-temporary-directory.patch') }}
           restore-keys: |
             winevision-prefix-host-${{ runner.os }}-${{ runner.arch }}-
+            winevision-ios-prefix-xcode27-${{ runner.os }}-${{ runner.arch }}-
           path: |
             .toolchains/llvm-mingw-20260421-ucrt-macos-universal
             .prefix-wine-host
