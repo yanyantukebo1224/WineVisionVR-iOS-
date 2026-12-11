@@ -35,6 +35,14 @@ def project_patch_hashes():
     for directory in directories:
         if directory.exists():
             for patch in sorted(directory.glob("*.patch")):
+                # iOS keeps Madeira's iphoneos build scripts. These xros-only
+                # patches are recorded by the visionOS profile, not applied
+                # to or included in the iOS overlay provenance.
+                if (directory == ROOT / "windows-runtime-plugin/patches"
+                        and patch.name in {"0003-wineserver-source-archive.patch",
+                                           "0006-madeira-visionos-jit-pool.patch",
+                                           "0010-legacy-dxmt-xros-build.patch"}):
+                    continue
                 # The baseline applies its D3D11 transport and WOW64 pointer fix here.
                 # Modern DXMT patches have their own profile source-tree and
                 # integration-input receipts; changing them must not invalidate
