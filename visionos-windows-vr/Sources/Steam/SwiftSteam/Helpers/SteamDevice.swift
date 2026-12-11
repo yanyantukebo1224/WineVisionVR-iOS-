@@ -12,7 +12,7 @@ import UIKit
 
 /// Cross-platform device name — `Host.current()` doesn't exist on iOS.
 enum SteamDevice {
-    static var name: String {
+    @MainActor static var name: String {
         #if canImport(UIKit)
         return UIDevice.current.name
         #else
