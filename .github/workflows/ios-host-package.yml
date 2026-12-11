@@ -57,10 +57,13 @@ jobs:
             -configuration Debug \
             ARCHS=arm64 \
             CODE_SIGNING_ALLOWED=NO build
+      - name: Resolve local Swift packages
+        run: |
+          xcodebuild -resolvePackageDependencies -project ios-vr-host/WineVisionVRiOS.xcodeproj
       - name: Compile iOS Swift host and launcher sources
         run: |
           xcodebuild -project ios-vr-host/WineVisionVRiOS.xcodeproj \
-            -target WineVisionIOSHostSwift \
+            -scheme WineVisionIOSHostSwift \
             -sdk iphoneos \
             -configuration Debug \
             ARCHS=arm64 \
