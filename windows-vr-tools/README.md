@@ -1,5 +1,19 @@
 # Pinned source acquisition and visionOS preparation
 
+## Separate iOS device host profile
+
+The visionOS assembly path below targets xros 27. Do not link its native archives into an iOS app. The iOS host is maintained as a separate target and has its own pinned source preparation and iphoneos native build:
+
+- `prepare_ios_runtime.py` creates an isolated iOS source overlay and preserves Madeira's original iOS device build scripts.
+- `prepare_llvm_ios.sh` configures/builds LLVM for arm64 iOS 17 device SDK.
+- `build_runtime_ios.sh` rebuilds the native FEX/Wine/DXMT dependency closure for iphoneos; this first host profile is D3D11-only.
+- `ios-vr-host/project.yml` generates the iOS launcher app and links the iOS native bridge/runtime plugin.
+- `build_ios_app.sh` validates the iOS native archives and staged Windows guest resources, then generates and builds the iOS app.
+
+The iOS app reuses the shared LauncherModel and runtime/plugin code. Its display and tracking host is intentionally small: ARKit pose publication, Metal side-by-side stereo, native stereo-frame acquisition, and Vision 2D hand landmarks/pinch gestures. It does not implement 3D OpenXR hand joints. The Windows guest PE runtime/resources remain a separate build input and must carry matching native/guest provenance receipts.
+
+A basic iOS build sequence is documented in [ios-vr-host/README.md](../ios-vr-host/README.md). The iOS app, native runtime, and physical headset/game path have not yet been built or device-validated from this branch. The CI workflow compiles only the ARKit/Vision Swift package, not the full app.
+
 ## Offline regression checks
 
 Run `python3 -m unittest discover -s windows-vr-tools/tests -v` for archive limits,
