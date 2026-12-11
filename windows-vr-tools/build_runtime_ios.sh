@@ -47,9 +47,21 @@ have_gnutls=1
 for archive in "${gnutls_archives[@]}"; do
     [[ -s "$archive" ]] || have_gnutls=0
 done
+# The three Wine crypto unixlibs include GnuTLS/Nettle/GMP headers. Madeira's
+# tracked .a files alone are not a complete development prefix. Reuse the
+# archives only when the matching iOS headers are also present; otherwise
+# materialize the pinned toolchain prefix from Madeira's checked-in sources.
+for header in \
+    "$runtime_root/toolchains/gnutls-ios/include/gnutls/gnutls.h" \
+    "$runtime_root/toolchains/gnutls-ios/include/nettle/nettle.h" \
+    "$runtime_root/toolchains/gnutls-ios/include/nettle/hmac.h" \
+    "$runtime_root/toolchains/gnutls-ios/include/gmp.h"; do
+    [[ -s "$header" ]] || have_gnutls=0
+done
 if (( have_gnutls )); then
-    echo "Reusing Madeira's pinned iOS GMP/GnuTLS/Nettle archives."
+    echo "Reusing complete Madeira iOS GnuTLS development prefix (archives + headers)."
 else
+    echo "Pinned archives exist, but the GnuTLS development headers/prefix are incomplete; building the pinned prefix."
     bash "$runtime_root/build/gnutls-ios/build.sh"
 fi
 bash "$runtime_root/build/ffmpeg/build.sh"
