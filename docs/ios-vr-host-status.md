@@ -2,48 +2,51 @@
 
 Branch: ios-ar-vr-host
 
-## Scope decision
+## Scope
 
-Keep the existing Wine/FEX/DXMT execution path and the project-owned OpenXR guest runtime. Do not recreate the visionOS compositor feature set on iOS. The iOS host should provide only:
+Keep the existing Wine/FEX/DXMT execution path and project-owned OpenXR guest runtime. The iOS host is intentionally simpler than the visionOS compositor:
 
-1. ARKit world tracking and publish the head pose through the existing compositor tracking ABI.
-2. A simple Metal side-by-side display: left eye in the left half, right eye in the right half.
-3. A small frame adapter that acquires the existing native stereo-frame queue and supplies the two textures to the iOS presenter.
-4. Optional camera-visible hand landmarks, then an explicit OpenXR input mapping if the chosen tracking signal can support it.
+1. ARKit world tracking publishes the device pose through the existing compositor tracking ABI.
+2. Metal displays the two eye textures in a simple side-by-side layout.
+3. A small adapter acquires V2 stereo frames, including array slices/subrectangles, from the existing native frame queue.
+4. Vision detects camera-visible 2D hand landmarks and maps pinch gestures to controller trigger/grip values without inventing 3D hand poses.
 
-## Existing reusable interfaces
+## Added implementation
 
-- The native compositor bridge already has a bounded stereo-frame queue and acquire/release APIs.
-- The native bridge already exposes a frame-tracking publish API accepting the head pose, per-eye transforms, projection matrices, frustum tangents and depth range.
-- The existing OpenXR README explicitly lists hand tracking and hand joints as unsupported. Hand tracking therefore needs a separate feature implementation in the host and guest runtime; it is not already available.
+- iOS XcodeGen app project: ios-vr-host/project.yml.
+- iOS SwiftUI launcher reuses the shared LauncherModel and launch/JIT flow.
+- ARKit tracker publishes world pose and timestamp.
+- Vision hand tracker detects up to two hands at 15 Hz.
+- Pinch gestures are smoothed and sent through the existing controller-state ABI; missing hands clear stale inputs.
+- Native bridge adapter binds the iOS Metal device, publishes target dimensions and per-eye tracking geometry, acquires/releases stereo frames.
+- Metal presenter draws left/right eye textures in separate screen halves and keeps native frame leases alive until all in-flight GPU reads complete.
+- iOS source preparation, LLVM toolchain, native runtime and app build scripts are separate from the visionOS/xros pipeline.
 
-## First iOS host slice
+## Important platform separation
 
-The package in ios-vr-host provides:
-- ARKit world-tracking callbacks.
-- Vision hand-pose landmarks from ARFrame camera images, limited to 2D normalized image coordinates and throttled to 15 Hz.
-- A Metal presenter accepting separate left/right MTLTexture objects and drawing them into the two display halves.
+The existing visionOS project and its runtime build recipe target xros 27. Their Mach-O archives must not be linked into an iOS app. The new iOS profile preserves Madeira's pinned iOS device build scripts and requires a fresh iphoneos build. It starts with the D3D11 baseline; the experimental D3D12 profile is not enabled for this iOS host.
 
-This is a host-layer scaffold, not an integrated app. It does not yet call the native compositor ABI, create an iOS application target, or implement OpenXR hand-joint actions. It must be compiled with Xcode and validated on-device before being treated as working.
+The Windows guest PE resources (OpenXR, OpenComposite, Wine ARM64EC modules and DXMT guest DLLs) remain a separate build/staging input. The app build script requires the iOS native archives and staged guest resources.
 
-## Estimate
+## Hand tracking limits
 
-Assuming the existing Wine/FEX/DXMT runtime artifacts can be reused and no platform-specific linker blocker appears:
+Vision provides 2D camera-space joints, not a 3D OpenXR hand skeleton. Index-thumb pinch maps to trigger and thumb-middle pinch maps to grip. The controller state is marked connected but not pose-tracked. The current guest OpenXR runtime explicitly does not implement XR_EXT_hand_tracking or hand joints. Full 3D skeletal tracking is not claimed.
 
-- iOS app target and host lifecycle: 1-2 working days.
-- ARKit pose conversion and native bridge integration: 1-3 working days.
-- Stereo frame acquisition and side-by-side presentation: 1-3 working days.
-- iPhone/iPad build and runtime debugging: 2-4 working days.
-- Vision 2D hand landmarks and basic gesture/input prototype: 1-3 working days.
-- True 3D OpenXR hand-joint support is a separate, higher-risk task; the current Vision prototype does not provide it.
+## Build and validation
 
-A first end-to-end iOS stereo/6DoF prototype is roughly 1-2 weeks of focused work if the runtime artifacts and build environment cooperate. A more complete, device-tested hand-tracking implementation can extend that to 2-4 weeks or more. These are engineering estimates, not verified build durations.
+The source changes and build entrypoints are committed, but no Xcode build, simulator package build, device installation, ARKit headset test, or Windows game launch has been run from this environment.
 
-## Validation gates
+First compile gates:
+- iOS tracking Swift package builds for iOS Simulator.
+- XcodeGen generates the iOS app target.
+- WindowsVRNativeBridge and WindowsRuntimePlugin compile for iphoneos.
+- The iOS app links only iphoneos native archives and the staged Windows guest resources.
+- ARKit tracking remains stable in the actual headset/camera arrangement.
+- The native queue can acquire, present and release stereo frames without reusing textures while GPU work is in flight.
+- The shared LauncherModel passes compositor readiness and the runtime plugin accepts the launch request.
 
-- Package compiles for iOS 17+.
-- iOS app target links the existing native bridge and runtime plugin without visionOS-only frameworks.
-- ARKit tracking remains valid in the actual headset/camera arrangement.
-- Both eye textures are acquired, presented and released without starving the producer queue.
-- OpenXR receives correctly timed head pose and per-eye geometry.
-- Hand tracking reports honest confidence/availability and does not synthesize 3D joint poses from 2D points.
+Potential platform-specific compile issues remain, especially the WindowsRuntimePlugin iOS target and private/SDK-availability assumptions. The GitHub Actions workflow currently builds only the standalone ARKit/Vision Swift package; it does not establish that the full app or game launch works.
+
+## Physical limits
+
+ARKit world tracking uses the rear camera. If the headset housing blocks the camera or the camera cannot see textured surroundings, tracking can become limited. Vision hand landmarks also require hands to remain visible to that camera.
