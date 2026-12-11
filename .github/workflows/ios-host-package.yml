@@ -81,8 +81,95 @@ jobs:
             -derivedDataPath "$GITHUB_WORKSPACE/.build-swift-validation" \
             CODE_SIGNING_ALLOWED=NO build
 
+  build-prefix-template:
+    # Keep host Wine/prefix bootstrap on the stable macOS 15 runner.
+    # The xcode-27 runner was terminating wineboot with SIGKILL.
+    runs-on: macos-15
+    timeout-minutes: 240
+    env:
+      AVPPLAY_BUILD_JOBS: "4"
+      AVPPLAY_SOURCE_CACHE_ROOT: ${{ github.workspace }}/third-party
+      AVPPLAY_LLVM_MINGW_ROOT: ${{ github.workspace }}/.toolchains/llvm-mingw-20260421-ucrt-macos-universal
+      AVPPLAY_PREFIX_BUILD_ROOT: ${{ github.workspace }}/.prefix-wine-host
+      AVPPLAY_PREFIX_WINE_BUILD_ROOT: ${{ github.workspace }}/.prefix-wine-host/build
+      AVPPLAY_PREFIX_OUTPUT_ROOT: ${{ github.workspace }}/.prefix-wine-host/artifact
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install host Wine build dependencies
+        run: |
+          brew install cmake ninja meson pkg-config autoconf automake libtool bison flex sevenzip
+          echo "$(brew --prefix bison)/bin" >> "$GITHUB_PATH"
+
+      - name: Restore pinned third-party source checkouts
+        uses: actions/cache@v4
+        with:
+          key: winevision-prefix-sources-${{ runner.os }}-${{ hashFiles('windows-vr-tools/sources.lock.json') }}
+          restore-keys: |
+            winevision-prefix-sources-${{ runner.os }}-
+          path: third-party
+          save-always: true
+
+      - name: Restore host Wine build and LLVM-MinGW cache
+        uses: actions/cache@v4
+        with:
+          key: winevision-prefix-host-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('windows-vr-tools/sources.lock.json', 'windows-vr-tools/build_prefix_wine_host.sh', 'windows-vr-tools/create_prefix_snapshot.sh', 'windows-vr-tools/patches/0001-prefix-host-optional-ios-hooks.patch', 'windows-vr-tools/patches/0002-prefix-temporary-directory.patch') }}
+          restore-keys: |
+            winevision-prefix-host-${{ runner.os }}-${{ runner.arch }}-
+          path: |
+            .toolchains/llvm-mingw-20260421-ucrt-macos-universal
+            .prefix-wine-host
+          save-always: true
+
+      - name: Download and verify pinned LLVM-MinGW if not cached
+        run: |
+          if [[ ! -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/aarch64-w64-mingw32-clang" ]]; then
+            mkdir -p .toolchains
+            ARCHIVE="$RUNNER_TEMP/llvm-mingw-20260421-ucrt-macos-universal.tar.xz"
+            curl --fail --location --retry 3 \
+              https://github.com/mstorsjo/llvm-mingw/releases/download/20260421/llvm-mingw-20260421-ucrt-macos-universal.tar.xz \
+              -o "$ARCHIVE"
+            echo "bd85a3975723815cef28dbbd2ca2cb0c926f6b348a12a0453f39f7af273cb3f7  $ARCHIVE" | shasum -a 256 -c -
+            tar -xf "$ARCHIVE" -C .toolchains
+          fi
+          test -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/aarch64-w64-mingw32-clang"
+
+      - name: Acquire pinned Madeira source
+        run: |
+          python3 windows-vr-tools/fetch_sources.py --cache-root "$AVPPLAY_SOURCE_CACHE_ROOT"
+
+      - name: Build or reuse host Wine and generate prefix template
+        run: |
+          AVPPLAY_MADEIRA_SOURCE_ROOT="$AVPPLAY_SOURCE_CACHE_ROOT/madeira" \
+          AVPPLAY_PREFIX_BUILD_ROOT="$AVPPLAY_PREFIX_BUILD_ROOT" \
+          AVPPLAY_LLVM_MINGW_ROOT="$AVPPLAY_LLVM_MINGW_ROOT" \
+          AVPPLAY_PREFIX_HOST_ARCH=arm64 \
+            bash windows-vr-tools/build_prefix_wine_host.sh
+          WINEDLLOVERRIDES="winemac.drv,mscoree,mshtml=" \
+          AVPPLAY_MADEIRA_SOURCE_ROOT="$AVPPLAY_SOURCE_CACHE_ROOT/madeira" \
+          AVPPLAY_PREFIX_BUILD_ROOT="$AVPPLAY_PREFIX_BUILD_ROOT" \
+          AVPPLAY_PREFIX_WINE_BUILD_ROOT="$AVPPLAY_PREFIX_WINE_BUILD_ROOT" \
+          AVPPLAY_PREFIX_OUTPUT_ROOT="$AVPPLAY_PREFIX_OUTPUT_ROOT" \
+          AVPPLAY_PREFIX_WINE_BIN="$AVPPLAY_PREFIX_WINE_BUILD_ROOT/wine" \
+          AVPPLAY_PREFIX_WINEBOOT_BIN="$AVPPLAY_PREFIX_WINE_BUILD_ROOT/wineboot" \
+            bash windows-vr-tools/create_prefix_snapshot.sh
+          python3 windows-vr-tools/resource_receipt.py validate-prefix \
+            --template "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template.tar.gz" \
+            --provenance "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template-provenance.json"
+
+      - name: Upload validated prefix template
+        uses: actions/upload-artifact@v4
+        with:
+          name: WineVisionVR-Prefix-Template
+          path: |
+            .prefix-wine-host/artifact/prefix-template.tar.gz
+            .prefix-wine-host/artifact/prefix-template-provenance.json
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 30
+
   build-ios-ipa:
-    needs: [build-tracking-package, build-ios-swift-host]
+    needs: [build-tracking-package, build-ios-swift-host, build-prefix-template]
     runs-on: xcode-27
     timeout-minutes: 360
     env:
@@ -142,27 +229,17 @@ jobs:
           test -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/aarch64-w64-mingw32-clang"
           test -x "$AVPPLAY_LLVM_MINGW_ROOT/bin/x86_64-w64-mingw32-clang"
 
-      - name: Build or reuse the pinned host Wine and clean prefix
+      - name: Download validated host-generated prefix template
+        uses: actions/download-artifact@v4
+        with:
+          name: WineVisionVR-Prefix-Template
+          path: .prefix-wine-host/artifact
+
+      - name: Verify downloaded prefix template
         run: |
-          AVPPLAY_MADEIRA_SOURCE_ROOT="$AVPPLAY_SOURCE_CACHE_ROOT/madeira" \
-          AVPPLAY_PREFIX_BUILD_ROOT="$AVPPLAY_PREFIX_BUILD_ROOT" \
-          AVPPLAY_LLVM_MINGW_ROOT="$AVPPLAY_LLVM_MINGW_ROOT" \
-          AVPPLAY_PREFIX_HOST_ARCH=arm64 \
-          bash windows-vr-tools/build_prefix_wine_host.sh
-          if [[ -s "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template.tar.gz" && -s "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template-provenance.json" ]]; then
-            python3 windows-vr-tools/resource_receipt.py validate-prefix \
-              --template "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template.tar.gz" \
-              --provenance "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template-provenance.json"
-          else
-            WINEDLLOVERRIDES="winemac.drv,mscoree,mshtml=" \
-            AVPPLAY_MADEIRA_SOURCE_ROOT="$AVPPLAY_SOURCE_CACHE_ROOT/madeira" \
-            AVPPLAY_PREFIX_BUILD_ROOT="$AVPPLAY_PREFIX_BUILD_ROOT" \
-            AVPPLAY_PREFIX_WINE_BUILD_ROOT="$AVPPLAY_PREFIX_WINE_BUILD_ROOT" \
-            AVPPLAY_PREFIX_OUTPUT_ROOT="$AVPPLAY_PREFIX_OUTPUT_ROOT" \
-            AVPPLAY_PREFIX_WINE_BIN="$AVPPLAY_PREFIX_WINE_BUILD_ROOT/wine" \
-            AVPPLAY_PREFIX_WINEBOOT_BIN="$AVPPLAY_PREFIX_WINE_BUILD_ROOT/wineboot" \
-            bash windows-vr-tools/create_prefix_snapshot.sh
-          fi
+          python3 windows-vr-tools/resource_receipt.py validate-prefix \
+            --template "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template.tar.gz" \
+            --provenance "$AVPPLAY_PREFIX_OUTPUT_ROOT/prefix-template-provenance.json"
 
       - name: Prepare the pinned iOS source overlay
         run: |
