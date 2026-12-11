@@ -151,7 +151,7 @@ def main():
     fex_build_script = output / "build/fex-ios/build.sh"
     fex_build_script.write_text(fex_build_script.read_text().replace(
         "-DENABLE_CCACHE=ON",
-        "-DENABLE_CCACHE=OFF -DTUNE_CPU=generic -DFEX_IOS_HOST_BUILD=ON "
+        "-DENABLE_CCACHE=OFF -DCMAKE_SYSTEM_PROCESSOR=arm64 -DTUNE_CPU=generic -DFEX_IOS_HOST_BUILD=ON "
         f"-DOVERRIDE_VERSION=FEX-{fex_revision[:7]} -DOVERRIDE_HASH={fex_revision}"
     ))
     fex_pe_script = output / "build/fex-arm64ec/build.sh"
