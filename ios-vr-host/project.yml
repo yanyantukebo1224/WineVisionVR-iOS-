@@ -171,6 +171,7 @@ targets:
       # synthesis and neural/FSR upscaling are optional and stay out of this target.
       - path: ../windows-vr-native/Sources/WindowsVRCompositorBridge.mm
       - path: ../windows-vr-native/Sources/WindowsVRReconstruction.mm
+      - path: ../windows-vr-native/Sources/WindowsVRAudioSession.mm
       - path: ../windows-vr-native/Sources/IOSAdvancedRenderingStubs.mm
       - path: ../windows-vr-native/include
         headerVisibility: public
