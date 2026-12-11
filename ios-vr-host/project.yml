@@ -55,6 +55,26 @@ targets:
         type: folder
       - path: ../visionos-windows-vr/Resources/Runtime/nls
         type: folder
+      - path: ../visionos-windows-vr/Resources/Runtime/aarch64-windows/ntdll.dll
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: aarch64-windows
+      - path: ../visionos-windows-vr/Resources/Runtime/aarch64-windows/apisetschema.dll
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: aarch64-windows
+      - path: ../visionos-windows-vr/Resources/Runtime/arm64ec-windows/ntdll.dll
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: arm64ec-windows
+      - path: ../visionos-windows-vr/Resources/Runtime/arm64ec-windows/apisetschema.dll
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: arm64ec-windows
       - path: ../visionos-windows-vr/Resources/WindowsVR
         type: folder
       - path: ../visionos-windows-vr/Resources/VRSmoke
@@ -62,6 +82,21 @@ targets:
       - path: ../visionos-windows-vr/Resources/DesktopDemo
         type: folder
       - path: ../visionos-windows-vr/Resources/vr_foveal_student_fp16.wvnw
+      - path: ../visionos-windows-vr/Resources/arm64ec-windows/dockhost.exe
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: arm64ec-windows
+      - path: ../visionos-windows-vr/Resources/arm64ec-windows/dock-notices.txt
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: arm64ec-windows
+      - path: ../visionos-windows-vr/Resources/arm64ec-windows/dock-build.json
+        buildPhase:
+          copyFiles:
+            destination: resources
+            subpath: arm64ec-windows
       - path: ../third-party/steam-native
         type: folder
     postBuildScripts:
