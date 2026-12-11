@@ -45,6 +45,15 @@ targets:
         UIFileSharingEnabled: true
         LSSupportsOpeningDocumentsInPlace: true
         GCSupportsControllerUserInteraction: true
+    info:
+      path: Generated-Info.plist
+      properties:
+        LSApplicationQueriesSchemes: [stikdebug, stikjit]
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
+        GCSupportsControllerUserInteraction: true
+        GCSupportedGameControllers:
+          - ProfileName: SpatialGamepad
     sources:
       - path: ../visionos-windows-vr/Sources
         excludes:
@@ -56,11 +65,17 @@ targets:
           - Rendering/WindowsVRPresentationMath.swift
       - path: Sources/WindowsVRIOSHost
       - path: Sources/IOSApp
-    resources:
+      - path: ${AVPPLAY_RUNTIME_SOURCE}/app/Madeira/madeira-jit.js
+        buildPhase: resources
       - path: ../visionos-windows-vr/Resources/Runtime
         type: folder
+        buildPhase: resources
       - path: ../visionos-windows-vr/Resources/Runtime/nls
         type: folder
+        buildPhase: resources
+      - path: ${AVPPLAY_RUNTIME_SOURCE}/wine/fonts
+        type: folder
+        buildPhase: resources
       - path: ../visionos-windows-vr/Resources/Runtime/aarch64-windows/ntdll.dll
         buildPhase:
           copyFiles:
@@ -83,11 +98,15 @@ targets:
             subpath: arm64ec-windows
       - path: ../visionos-windows-vr/Resources/WindowsVR
         type: folder
+        buildPhase: resources
       - path: ../visionos-windows-vr/Resources/VRSmoke
         type: folder
+        buildPhase: resources
       - path: ../visionos-windows-vr/Resources/DesktopDemo
         type: folder
+        buildPhase: resources
       - path: ../visionos-windows-vr/Resources/vr_foveal_student_fp16.wvnw
+        buildPhase: resources
       - path: ../visionos-windows-vr/Resources/arm64ec-windows/dockhost.exe
         buildPhase:
           copyFiles:
@@ -105,6 +124,7 @@ targets:
             subpath: arm64ec-windows
       - path: ../third-party/steam-native
         type: folder
+        buildPhase: resources
     postBuildScripts:
       - name: Verify Wine bootstrap bundle
         script: 'bash "$SRCROOT/../windows-vr-tools/verify_wine_bundle.sh" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"'
